@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Cardápio</title>
+<link rel="stylesheet" href="css/app.css">
+<style>
+  .venue { padding: 20px 2px 6px; }
+  .venue h1 { font-size: 26px; margin: 0; }
+  .item { display: flex; justify-content: space-between; padding: 12px 0; font-size: 16px; }
+  .item + .item { border-top: 1px solid var(--line); }
+  .item b { font-weight: 600; }
+  .dock { position: sticky; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 30%); }
+  .wrap { padding-bottom: 90px; }
+  .ready { display: block; text-decoration: none; background: var(--ok); color: #fff; border-radius: var(--radius); padding: 14px 18px; margin-bottom: 14px; }
+  .ready b { display: block; font-size: 18px; }
+</style>
+</head><body>
+
+<div class="bar">
+  <div class="brand"><img src="img/getnet-red.png" alt="Getnet"></div>
+  <span id="pTable" class="muted" style="font-weight:600"></span>
+</div>
+
+<div class="wrap">
+  <div class="venue"><h1 id="venue"></h1><div class="muted">Cardápio</div></div>
+  <a id="ready" class="ready hidden"><b>Sua conta está pronta</b><span id="readyText"></span></a>
+  <div id="sections"></div>
+</div>
+
+<div class="dock"><div style="max-width:448px;margin:0 auto">
+  <div class="row">
+    <button id="bWaiter" class="ghost" disabled>Chamar o garçom</button>
+    <button id="bBill" disabled>Pedir a conta</button>
+  </div>
+</div></div>
+
+<script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/dot.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const { money, demo } = Dot;
+const bus = Dot.connect('cardapio');
+
+$('venue').textContent = demo.venue || 'Cardápio';
+demo.menu.forEach((sec) => {
+  const card = document.createElement('div');
+  card.className = 'card';
+  const h = document.createElement('h2');
+  h.textContent = sec.section;
+  card.appendChild(h);
+  sec.items.forEach((it) => {
+    const row = document.createElement('div');
+    row.className = 'item';
+    row.innerHTML = '<span></span><b class="num"></b>';
+    row.firstChild.textContent = it.name;
+    row.lastChild.textContent = money(it.price);
+    card.appendChild(row);
+  });
+  $('sections').appendChild(card);
+});
+
+let requested = false, calledAt = 0;
+const CALL_COOLDOWN_MS = 30000;
+function render() {
+  const s = bus.status, o = bus.order;
+  if (s && s.table) $('pTable').textContent = 'Mesa ' + s.table;
+  // Se o garçom já lançou a conta, leva direto ao pagamento
+  const open = o && o.status === 'open';
+  $('ready').classList.toggle('hidden', !open);
+  if (open) {
+    $('ready').href = Dot.payUrl(o);
+    $('readyText').textContent = `${money(Dot.pending(o))} · Toque para pagar com ${demo.payMethod}`;
+  }
+  const b = $('bBill');
+  b.disabled = !bus.connected || requested || open;
+  b.textContent = requested ? 'Conta solicitada' : 'Pedir a conta';
+  const w = $('bWaiter'), called = Date.now() - calledAt < CALL_COOLDOWN_MS;
+  w.disabled = !bus.connected || called;
+  w.textContent = called ? 'Garçom chamado' : 'Chamar o garçom';
+}
+$('bWaiter').onclick = () => {
+  if (bus.cmd({ type: 'call_waiter', source: 'web' })) {
+    calledAt = Date.now();
+    Dot.toast('Garçom chamado! Já vamos atendê-lo.', 'ok');
+    render();
+    setTimeout(render, CALL_COOLDOWN_MS + 100);
+  }
+};
+$('bBill').onclick = () => {
+  if (bus.cmd({ type: 'request_bill', source: 'web' })) {
+    requested = true;
+    Dot.toast('Conta solicitada! O garçom já traz.', 'ok');
+    render();
+  }
+};
+bus.on('conn', render).on('status', render).on('order', (o) => { if (o && o.status === 'open') requested = false; render(); });
+bus.on('error', (m) => Dot.toast(m, 'bad'));
+</script>
+</body></html>

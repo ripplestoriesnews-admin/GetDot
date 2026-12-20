@@ -1,0 +1,76 @@
+// Mensajes JSON entre el DOT y las web apps. Independiente del transporte.
+// Los importes van siempre en centimos (enteros). El DOT no calcula nada:
+// solo da formato a lo que recibe.
+//
+// Hacia el DOT:
+//   {"type":"show_charge","order":"A7F2","table":"12","title":"Total a pagar",
+//    "total":2965,"detail":["Propina 10 %: 2,70 €","4 pers. · 7,41 € c/u"],
+//    "qr":"https://.../pagar?o=A7F2&d=dot01","footer":"Pedido A7F2"}
+//   {"type":"payment_update","order":"A7F2","total":2965,"paid":1000,"pending":1965}
+//   {"type":"payment_done","order":"A7F2","amount":2965}
+//   {"type":"reset","table":"12"}            (table opcional)
+//   {"type":"show_menu","qr":"https://.../menu.html","title":"Cardapio",
+//    "detail":["Aponte a camera","para ver o cardapio"]}   (todo opcional)
+//   {"type":"set_menu", ...mismos campos}    guarda la carta sin mostrarla;
+//                                            el boton del Dot en reposo la muestra
+// Textos opcionales en show_charge: "qr_title" (encima del QR).
+// Si no vienen, se usan los de screens/Texts.h.
+//   {"type":"request_bill","source":"web"}   el cliente pide la cuenta desde la web
+//   {"type":"waiter_ack"}
+//   {"type":"debug_button","key":3,"long":false}   (solo pruebas)
+//
+// Desde el DOT:
+//   {"type":"waiter_call","dot":"dot01","table":"12","order":"A7F2"}
+//   {"type":"button","dot":"dot01","key":3,"long":false}
+//   {"type":"menu_shown","dot":"dot01","table":"12"}
+//   {"type":"bill_request","dot":"dot01","table":"12","source":"dot"|"web"}
+//   {"type":"status","dot":"dot01","state":"CHARGE",...}
+#pragma once
+#include <Arduino.h>
+
+namespace proto {
+
+enum class CmdType : uint8_t {
+  Unknown,
+  ShowCharge,
+  ShowMenu,
+  SetMenu,
+  RequestBill,
+  CallWaiter,
+  PaymentUpdate,
+  PaymentDone,
+  Reset,
+  WaiterAck,
+  DebugButton,
+};
+
+constexpr int32_t NONE = -1;
+
+struct Command {
+  CmdType type = CmdType::Unknown;
+  String order, table, title, qr, footer, qrTitle, source;
+  String detail[2];
+  int32_t total = NONE, paid = NONE, pending = NONE, amount = NONE;
+  uint8_t key = 0;
+  bool longPress = false;
+};
+
+// Devuelve false y rellena error si el mensaje no es valido.
+bool parse(const char* json, size_t len, Command& out, String& error);
+
+struct Status {
+  const char* state;
+  String table, order, ip, transport;
+  String nfc, nfcUrl, i2c, nfcDiag;  // estado del chip NFC y URL que lleva
+  int rssi;
+  int battery;
+  uint32_t uptimeS;
+  uint32_t heap;
+};
+
+String waiterCall(const String& table, const String& order, const char* source = nullptr);
+String simpleEvent(const char* type, const String& table, const char* source = nullptr);
+String buttonEvent(uint8_t key, bool longPress);
+String status(const Status& s);
+
+}  // namespace proto

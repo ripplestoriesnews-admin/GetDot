@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ec0000">
+<title>Getnet · Maquininha</title>
+<link rel="stylesheet" href="css/app.css">
+<style>
+  .display { text-align: right; padding: 4px 4px 12px; }
+  .display .amount { font-size: 48px; }
+  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .keypad button { background: #f1f1f4; color: var(--ink); font-size: 26px; font-weight: 500; padding: 14px 0; border-radius: 12px; }
+  .keypad button.fn { font-size: 16px; color: var(--muted); }
+  .items { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .items button { width: auto; font-size: 14px; font-weight: 500; padding: 8px 10px; border-radius: 99px; background: #f1f1f4; color: var(--ink); }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .tag { font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 99px; background: #efeff2; white-space: nowrap; }
+  .tag.open { background: var(--warn-bg); color: #8a5a00; }
+  .tag.paid { background: var(--ok-bg); color: var(--ok); }
+  details summary { cursor: pointer; color: var(--muted); font-size: 14px; margin-top: 12px; }
+</style>
+</head><body>
+
+<div class="bar red">
+  <div class="brand"><img src="img/getnet-white.png" alt="Getnet"><span>Maquininha</span></div>
+  <span id="pDot" class="pill">Dot</span>
+</div>
+
+<div class="wrap">
+  <div id="alerts"></div>
+
+  <!-- Conta em curso -->
+  <div id="current" class="card hidden">
+    <div class="head">
+      <h2 style="margin:0">Mesa <span id="cTable"></span> · Pedido <span id="cId"></span></h2>
+      <span id="cTag" class="tag"></span>
+    </div>
+    <div class="amount num" id="cTotal" style="font-size:34px;margin-top:8px"></div>
+    <div class="muted" id="cConcept" style="font-size:15px"></div>
+    <div class="progress"><i id="cBar" style="width:0"></i></div>
+    <ul id="cPayments" class="payments"></ul>
+    <div class="row" style="margin-top:12px">
+      <a id="cLink" class="btn ghost" target="_blank" rel="noopener">Página de pagamento ↗</a>
+      <button id="bCancel" class="ghost">Cancelar</button>
+    </div>
+  </div>
+
+  <!-- Nova cobrança -->
+  <div class="card" id="newCard">
+    <h2>Nova cobrança</h2>
+    <div class="field">
+      <span>Mesa</span>
+      <div class="stepper"><button data-step="-1">−</button><output id="table"></output><button data-step="1">+</button></div>
+    </div>
+    <div style="padding:8px 0">
+      <input id="concept" type="text" placeholder="Descrição (opcional)" autocomplete="off">
+      <details><summary>Adicionar do cardápio</summary><div class="items" id="items"></div></details>
+    </div>
+    <div class="display"><div class="muted" style="font-size:14px">Valor</div><div id="amt" class="amount num"></div></div>
+    <div class="keypad">
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+      <button data-k="C" class="fn">Limpar</button><button data-k="0">0</button><button data-k="B" class="fn">⌫</button>
+    </div>
+    <button id="bSend" style="margin-top:14px" disabled>Enviar para o Dot</button>
+  </div>
+
+  <div class="row">
+    <button id="bMenu" class="ghost small">Mostrar cardápio no Dot</button>
+    <button id="bIdle" class="ghost small">Dot em repouso</button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/dot.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const { money } = Dot;
+const bus = Dot.connect('tpv');
+
+// ---------- Nova cobrança: valor livre + descrição livre ----------
+const st = { table: localStorage.getItem('tpvTable') || Dot.demo.table || '1', cents: '' };
+function renderNew() {
+  $('table').textContent = st.table;
+  $('amt').textContent = money(+st.cents || 0);
+  $('bSend').disabled = !bus.connected || !(+st.cents > 0);
+  localStorage.setItem('tpvTable', st.table);
+}
+document.querySelectorAll('[data-step]').forEach((b) => b.onclick = () => {
+  st.table = String(Math.max(1, Math.min(99, (+st.table || 1) + +b.dataset.step)));
+  renderNew();
+});
+document.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => {
+  const k = b.dataset.k;
+  if (k === 'C') { st.cents = ''; $('concept').value = ''; }
+  else if (k === 'B') st.cents = st.cents.slice(0, -1);
+  else if (st.cents.length < 7 && !(st.cents === '' && k === '0')) st.cents += k;
+  renderNew();
+});
+// Atalhos do cardápio: somam o preço e acrescentam o item à descrição
+const counts = {};
+Dot.demo.menu.forEach((sec) => sec.items.forEach((it) => {
+  const b = document.createElement('button');
+  b.textContent = `${it.name} · ${money(it.price)}`;
+  b.onclick = () => {
+    counts[it.name] = (counts[it.name] || 0) + 1;
+    st.cents = String((+st.cents || 0) + it.price);
+    $('concept').value = Object.entries(counts).map(([n, q]) => `${q}x ${n}`).join(', ');
+    renderNew();
+  };
+  $('items').appendChild(b);
+}));
+$('concept').addEventListener('input', () => { for (const k in counts) delete counts[k]; });
+
+$('bSend').onclick = () => {
+  const cur = bus.order;
+  if (cur && cur.status === 'open' && cur.paid > 0 &&
+      !confirm(`A mesa ${cur.table} tem pagamentos parciais. Substituir a conta?`)) return;
+  const o = Dot.newOrder({ table: st.table, base: +st.cents, concept: $('concept').value });
+  if (bus.setOrder(o) && bus.cmd(Dot.chargeCmd(o))) {
+    Dot.toast(`Cobrança de ${money(o.total)} enviada ao Dot`, 'ok');
+    st.cents = ''; $('concept').value = ''; for (const k in counts) delete counts[k];
+    renderNew();
+    document.querySelectorAll('.alert[data-kind="bill"]').forEach((a) => a.remove());
+  }
+};
+
+// ---------- Conta em curso ----------
+let seen = { id: null, n: 0 };
+function renderCurrent(o) {
+  const box = $('current');
+  if (!o || o.status === 'cancelled') { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  $('cTable').textContent = o.table;
+  $('cId').textContent = o.id;
+  const tag = $('cTag');
+  tag.className = 'tag ' + o.status;
+  tag.textContent = o.status === 'paid' ? 'Paga' : (o.paid ? 'Pago parcial' : 'Aguardando pagamento');
+  $('cTotal').textContent = money(o.total);
+  $('cConcept').textContent = o.concept || '';
+  $('cBar').style.width = (o.total ? 100 * o.paid / o.total : 0) + '%';
+  $('cLink').href = Dot.payUrl(o);
+  $('bCancel').disabled = o.status !== 'open';
+  const fresh = seen.id === o.id ? o.payments.length - seen.n : 0;
+  $('cPayments').innerHTML = '';
+  o.payments.slice().reverse().forEach((p, i) => {
+    const li = document.createElement('li');
+    if (i < fresh) li.className = 'new';
+    li.innerHTML = '<div><span></span><small></small></div><b class="num"></b>';
+    li.querySelector('span').textContent = p.method;
+    li.querySelector('small').textContent = `${Dot.time(p.at)} · Ref. ${p.ref}`;
+    li.querySelector('b').textContent = money(p.amount);
+    $('cPayments').appendChild(li);
+  });
+  if (fresh > 0) {
+    Dot.toast(o.status === 'paid' ? `Mesa ${o.table}: pagamento aprovado` : `Pagamento recebido: ${money(o.payments[o.payments.length - 1].amount)}`, 'ok');
+    Dot.beep([0, 0.12], 1320);
+    Dot.vibrate(120);
+  }
+  seen = { id: o.id, n: o.payments.length };
+}
+bus.on('order', renderCurrent);
+$('bCancel').onclick = () => {
+  const o = bus.order;
+  if (!o || !confirm(`Cancelar a conta da mesa ${o.table}?`)) return;
+  bus.setOrder({ ...o, status: 'cancelled', updated: Date.now() }) && bus.cmd({ type: 'reset', table: o.table });
+};
+
+// ---------- Avisos do Dot ----------
+function alertBox(kind, title, sub, action, onAction) {
+  const div = document.createElement('div');
+  div.className = 'alert';
+  div.dataset.kind = kind;
+  div.innerHTML = '<div class="title"></div><div class="sub"></div><button></button>';
+  div.querySelector('.title').textContent = title;
+  div.querySelector('.sub').textContent = sub;
+  div.querySelector('button').textContent = action;
+  div.querySelector('button').onclick = () => { onAction(); div.remove(); };
+  $('alerts').prepend(div);
+  Dot.beep([0, 0.25, 0.5], 880);
+  Dot.vibrate([250, 120, 250]);
+}
+const via = (e) => e.source === 'web' ? 'pelo celular do cliente' : 'pelo botão do Dot';
+bus.on('evt', (e) => {
+  if (e.type === 'bill_request') {
+    if (e.table) { st.table = String(e.table); renderNew(); }
+    alertBox('bill', `Mesa ${e.table} pediu a conta`, `${Dot.time(Date.now())} · ${via(e)}`, 'Lançar a conta', () => {
+      $('newCard').scrollIntoView({ behavior: 'smooth' });
+    });
+  } else if (e.type === 'waiter_call') {
+    alertBox('call', `Mesa ${e.table} chamou o garçom`, `${Dot.time(Date.now())} · ${via(e)}`, 'Estou indo', () => bus.cmd({ type: 'waiter_ack' }));
+  } else if (e.type === 'menu_shown') {
+    Dot.toast(`Mesa ${e.table} abriu o cardápio no Dot`);
+  } else if (e.type === 'error') {
+    Dot.toast('Dot: ' + e.error, 'bad');
+  }
+});
+
+$('bMenu').onclick = () => bus.cmd(Dot.menuCmd('show_menu'));
+$('bIdle').onclick = () => bus.cmd({ type: 'reset', table: st.table });
+
+// ---------- Conexão ----------
+function renderDot() {
+  const p = $('pDot');
+  if (!bus.connected) { p.className = 'pill bad'; p.textContent = 'Sem servidor'; }
+  else if (bus.online === false) { p.className = 'pill bad'; p.textContent = 'Dot desconectado'; }
+  else if (bus.online) {
+    p.className = 'pill ok'; p.textContent = 'Dot on-line';
+  } else { p.className = 'pill'; p.textContent = 'Dot…'; }
+  renderNew();
+}
+bus.on('conn', renderDot).on('online', renderDot);
+bus.on('error', (m) => Dot.toast(m, 'bad'));
+renderDot();
+if (!Dot.reachable()) Dot.toast('Aberto em localhost: os QR do Dot não vão abrir no celular. Use o IP do PC.', 'bad');
+</script>
+</body></html>

@@ -1,0 +1,82 @@
+// Configuracion del DOT: pines, identidad, tiempos y opciones.
+#pragma once
+#include <Arduino.h>
+
+#if __has_include("secrets.h")
+#include "secrets.h"
+#else
+#error "Falta src/secrets.h: copia src/secrets.example.h como src/secrets.h y pon tu WiFi"
+#endif
+
+namespace cfg {
+
+// ---- Identidad ----
+constexpr const char* DOT_ID        = "dot01";
+constexpr const char* HOSTNAME      = "dot";      // http://dot.local
+constexpr const char* DEFAULT_TABLE = "1";
+
+// ---- Pantalla Waveshare 2.7" V2 (GxEPD2_270_GDEY027T91) ----
+constexpr uint8_t PIN_EPD_CS   = 5;   // D1
+constexpr uint8_t PIN_EPD_DC   = 12;  // D6
+constexpr uint8_t PIN_EPD_RST  = 16;  // D0
+constexpr uint8_t PIN_EPD_BUSY = 4;   // D2
+constexpr uint8_t EPD_ROTATION = 3;   // horizontal 264 x 176, girada 180 grados (1 = sin girar)
+
+// Fuentes Santander (src/assets/fonts, generadas con tools/fontconv.py).
+// false = todo con Helvetica U8g2.
+constexpr bool CORPORATE_FONTS = true;
+
+// Refresco parcial (~0,5 s, sin parpadeo) para los cambios durante el cobro.
+// Reposo y Sin conexion siempre con refresco completo (~2 s) para limpiar
+// restos de la imagen anterior; tambien tras MAX_PARTIALS parciales seguidos.
+constexpr bool    PARTIAL_REFRESH = true;
+constexpr uint8_t MAX_PARTIALS    = 5;
+
+// ---- NFC (Adafruit ST25DV16K por I2C) ----
+// Usa GPIO0 (SCL) y GPIO2 (SDA): son D3 y D4, los de KEY1 y KEY2, que dejan de
+// ser botones mientras el NFC este activo. Sin el chip conectado no pasa nada.
+constexpr bool    NFC_ENABLED = true;
+constexpr uint8_t PIN_NFC_SCL = 0;  // D3
+constexpr uint8_t PIN_NFC_SDA = 2;  // D4
+
+// ---- Tira de LEDs WS2812B ----
+// Pin de datos D8 (GPIO15); 5V y GND de la tira a VIN/GND (o fuente de 5 V aparte).
+constexpr bool     LEDS_ENABLED = true;
+constexpr uint8_t  PIN_LEDS = 15;            // D8
+constexpr uint8_t  LED_COUNT = 5;
+constexpr uint8_t  LED_MAX_BRIGHTNESS = 120;  // 0-255: limita el brillo y el consumo (5 LEDs a tope = 300 mA)
+constexpr uint32_t LED_PERIOD_SLOW_MS = 3000;       // pulso "lento": camarero y cobro
+constexpr uint32_t LED_PERIOD_VERY_SLOW_MS = 6000;  // pulso "muy lento": carta
+
+// ---- Botones (cierran contra GND) ----
+// KEY1=D3, KEY2=D4, KEY3=SD3, KEY4=RX. Con NFC, KEY1 y KEY2 no existen.
+constexpr uint8_t NO_PIN = 0xFF;
+constexpr uint8_t BTN_COUNT = 4;
+constexpr uint8_t BTN_PINS[BTN_COUNT] = {NFC_ENABLED ? NO_PIN : 0, NFC_ENABLED ? NO_PIN : 2, 10, 3};
+// Boton principal (KEY3): en reposo muestra la carta; en el resto, llama al camarero
+constexpr uint8_t KEY_MAIN = 3;
+constexpr uint8_t KEY_SLEEP  = NFC_ENABLED ? 4 : 1;  // pulsacion larga (fase 6, aun sin hacer)
+
+constexpr uint32_t BTN_DEBOUNCE_MS    = 50;
+constexpr uint32_t BTN_LONG_MS        = 1500;
+constexpr uint32_t BTN_BOOT_IGNORE_MS = 1500;  // ignora botones al arrancar
+
+// ---- Tiempos ----
+constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 15000;
+constexpr uint32_t OFFLINE_GRACE_MS        = 8000;   // cortes breves no cambian la pantalla
+constexpr uint32_t PAID_SCREEN_MS          = 10000;  // PAID -> IDLE
+constexpr uint32_t WAITER_SCREEN_MS        = 8000;   // WAITER -> estado anterior
+constexpr uint32_t MENU_SCREEN_MS          = 15UL * 60 * 1000;  // MENU -> IDLE
+constexpr uint32_t BILL_SCREEN_MS          = 60000;  // "Conta solicitada" hasta que llegue el cobro
+constexpr uint32_t STATUS_EVERY_MS         = 30000;
+
+// ---- Energia ----
+constexpr bool LIGHT_SLEEP = false;  // WiFi light sleep (fase 6)
+constexpr bool HAS_BATTERY = false;  // lectura de bateria en A0 (fase 6)
+
+// ---- Pruebas ----
+// true = IP en pequeno bajo la marca (para encontrar la pagina de pruebas local;
+// tambien sirve http://dot.local)
+constexpr bool SHOW_IP_ON_IDLE = false;
+
+}  // namespace cfg

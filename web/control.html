@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Getnet Dot · Control</title>
+<link rel="stylesheet" href="css/app.css">
+</head><body>
+
+<div class="bar">
+  <div class="brand"><img src="img/getnet-red.png" alt="Getnet"><span>Control del Dot</span></div>
+  <span id="pDot" class="pill">Dot</span>
+</div>
+
+<div class="wrap">
+  <div class="card">
+    <h2>Estado</h2>
+    <div id="st" class="muted" style="white-space:pre-line;font-size:15px">Conectando…</div>
+  </div>
+
+  <div class="card stack">
+    <h2>Pantallas</h2>
+    <div class="row">
+      <button id="bIdle" class="ghost">Reposo</button>
+      <button id="bMenu" class="ghost">Mostrar carta</button>
+    </div>
+    <div class="row">
+      <button id="bBill" class="ghost">Pedir cuenta (web)</button>
+      <button id="bCharge" class="ghost">Cobro de prueba</button>
+    </div>
+    <div class="row">
+      <button id="bHalf" class="ghost">Pagar la mitad</button>
+      <button id="bAll" class="ghost">Pagar todo</button>
+    </div>
+    <div class="row">
+      <button id="bWaiter" class="ghost">Simular botón del Dot</button>
+      <button id="bAck" class="ghost">Camarero va</button>
+    </div>
+    <a id="bLink" class="btn ghost" target="_blank" rel="noopener">Página de pago de la cuenta actual ↗</a>
+  </div>
+
+  <div class="card">
+    <h2>Mensajes</h2>
+    <pre id="log" class="log"></pre>
+  </div>
+
+  <div class="card stack">
+    <h2>JSON manual al Dot</h2>
+    <textarea id="raw" rows="4">{"type":"reset"}</textarea>
+    <button id="bRaw" class="dark">Enviar</button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/dot.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const { money } = Dot;
+const bus = Dot.connect('control');
+
+function log(t) { $('log').textContent = `${new Date().toLocaleTimeString()}  ${t}\n` + $('log').textContent; }
+function send(o) { if (bus.cmd(o)) log('→ ' + JSON.stringify(o)); }
+
+$('bIdle').onclick = () => {
+  const o = bus.order;
+  if (o && o.status === 'open') bus.setOrder({ ...o, status: 'cancelled', updated: Date.now() });
+  send({ type: 'reset' });
+};
+$('bCharge').onclick = () => {
+  const o = Dot.newOrder({ table: (bus.status && bus.status.table) || Dot.demo.table || '1', base: 1900, concept: '1x Cappuccino, 1x Pão de queijo' });
+  bus.setOrder(o);
+  send(Dot.chargeCmd(o));
+};
+function pay(fraction) {
+  const o = bus.order;
+  if (!o || o.status !== 'open') { Dot.toast('No hay cuenta abierta', 'bad'); return; }
+  const amount = fraction === 1 ? Dot.pending(o) : Math.ceil(o.total * fraction);
+  const [next] = Dot.addPayment(o, amount, 'Control', 'Control');
+  bus.setOrder(next);
+  send(Dot.progressCmd(next));
+}
+$('bMenu').onclick = () => send(Dot.menuCmd('show_menu'));
+$('bBill').onclick = () => send({ type: 'request_bill', source: 'web' });
+$('bHalf').onclick = () => pay(0.5);
+$('bAll').onclick = () => pay(1);
+$('bWaiter').onclick = () => send({ type: 'debug_button', key: (bus.status && bus.status.waiterKey) || 3 });
+$('bAck').onclick = () => send({ type: 'waiter_ack' });
+$('bRaw').onclick = () => {
+  try { send(JSON.parse($('raw').value)); } catch (e) { Dot.toast('JSON no válido: ' + e.message, 'bad'); }
+};
+
+function fmtUp(s) { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${m} min` : `${m} min ${s % 60} s`; }
+function render() {
+  const p = $('pDot');
+  if (!bus.connected) { p.className = 'pill bad'; p.textContent = 'Sin servidor'; }
+  else if (bus.online === false) { p.className = 'pill bad'; p.textContent = 'Dot desconectado'; }
+  else if (bus.online) { p.className = 'pill ok'; p.textContent = 'Dot en línea'; }
+  const s = bus.status, o = bus.order;
+  $('st').textContent = (s ? `Pantalla: ${s.state} · Mesa ${s.table}\nWiFi ${s.rssi} dBm · RAM libre ${s.heap} B · encendido hace ${fmtUp(s.uptime)}` : 'Sin datos del Dot') +
+    (o ? `\nCuenta ${o.id} (mesa ${o.table}): ${o.status} · pagado ${money(o.paid)} de ${money(o.total)}` : '\nSin cuenta');
+  const link = $('bLink');
+  if (o && o.status === 'open') { link.href = Dot.payUrl(o); link.classList.remove('hidden'); } else link.classList.add('hidden');
+}
+bus.on('conn', render).on('online', (on) => { log(on ? 'Dot en línea' : 'Dot desconectado'); render(); })
+   .on('status', render).on('order', render);
+bus.on('evt', (e) => {
+  log('← ' + JSON.stringify(e));
+  if (e.type === 'waiter_call') { Dot.toast(`Mesa ${e.table} llama al camarero`, 'bad'); Dot.beep(); }
+});
+bus.on('error', (m) => { log('✗ ' + m); Dot.toast(m, 'bad'); });
+render();
+</script>
+</body></html>

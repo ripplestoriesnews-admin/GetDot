@@ -1,0 +1,256 @@
+// DOT - firmware modular (fase 1)
+// NodeMCU ESP8266 + Waveshare 2.7" e-Paper HAT V2
+//
+// main.cpp solo conecta los modulos:
+//   transporte (JSON) -> protocolo -> maquina de estados -> pantallas
+//   botones -> maquina de estados -> protocolo -> transporte
+//
+// Conexiones: ver config.h y README.md
+
+#include <Arduino.h>
+
+#include "config.h"
+#include "display/Display.h"
+#include "input/Buttons.h"
+#include "leds/Leds.h"
+#include "nfc/Nfc.h"
+#include "power/Power.h"
+#include "protocol/Protocol.h"
+#include "screens/Screens.h"
+#include "state/StateMachine.h"
+#include "transport/HttpLocalTransport.h"
+#include "transport/WifiLink.h"
+#include "update/Ota.h"
+#ifdef MQTT_HOST
+#include "transport/MqttTransport.h"
+#include "transport/TransportGroup.h"
+#endif
+
+namespace {
+
+WifiLink wifi;
+HttpLocalTransport httpTransport;
+#ifdef MQTT_HOST
+// MQTT es el transporte principal; HTTP sigue sirviendo la pagina de pruebas
+#ifndef MQTT_CA_CERT
+#define MQTT_CA_CERT nullptr
+#endif
+#ifndef MQTT_USER
+#define MQTT_USER nullptr
+#define MQTT_PASS nullptr
+#endif
+MqttTransport mqttTransport({MQTT_HOST, MQTT_PORT, MQTT_USER, MQTT_PASS, MQTT_CA_CERT});
+TransportGroup transportGroup(mqttTransport, httpTransport);
+Transport& transport = transportGroup;
+#else
+Transport& transport = httpTransport;
+#endif
+bool linkUp = false;  // WiFi + transporte
+StateMachine sm;
+input::Buttons buttons;
+uint32_t lastStatusAt = 0;
+
+void publishStatus() {
+  const Model& m = sm.model();
+  proto::Status s;
+  s.state = stateName(m.state);
+  s.table = m.table;
+  s.order = m.hasOrder ? m.order.id : String();
+  s.ip = wifi.ip();
+  s.transport = transport.name();
+  s.rssi = wifi.connected() ? wifi.rssi() : 0;
+  s.battery = power::batteryPercent();
+  s.uptimeS = millis() / 1000;
+  s.heap = ESP.getFreeHeap();
+  s.nfc = nfc::state();
+  s.nfcUrl = nfc::url();
+  s.i2c = nfc::bus();
+  s.nfcDiag = nfc::diag();
+  transport.publishStatus(proto::status(s));
+  lastStatusAt = millis();
+}
+
+// Efecto de la tira de LEDs segun el estado
+leds::Mode ledModeFor(State s) {
+  switch (s) {
+    case State::Menu:    return leds::Mode::WhitePulse;
+    case State::Waiter:  return leds::Mode::BluePulse;
+    case State::Charge:
+    case State::Partial: return leds::Mode::GreenPulse;
+    case State::Paid:    return leds::Mode::GreenSolid;
+    default:             return leds::Mode::Off;  // reposo y sin conexion
+  }
+}
+
+// El NFC solo transmite mientras la pantalla muestra un QR, y lleva ese mismo enlace:
+// la carta o la pagina de pago. En el resto de estados el chip queda vacio.
+String wantedNfcUrl() {
+  const Model& m = sm.model();
+  switch (m.state) {
+    case State::Menu:
+      return m.menu.url;
+    case State::Charge:
+    case State::Partial:
+      return m.order.qr;
+    default:
+      return String();
+  }
+}
+
+uint32_t nfcRetryAt = 0;
+
+// Escribe la URL en el chip si ha cambiado. Un fallo (movil leyendo) se reintenta.
+void syncNfc() {
+  if (!nfc::present() || millis() < nfcRetryAt) return;
+  String want = wantedNfcUrl();
+  if (want == nfc::url()) return;
+  nfcRetryAt = nfc::setUrl(want) ? 0 : millis() + 2000;
+}
+
+void refreshNetInfo() {
+  NetInfo n;
+  n.rssi = wifi.connected() ? wifi.rssi() : 0;
+  n.battery = power::batteryPercent();
+  n.ip = wifi.connected() ? wifi.ip() : String();
+  n.ssid = wifi.ssid();
+  n.hostname = wifi.hostname();
+  sm.setNetInfo(n);
+}
+
+void onButton(const input::ButtonEvent& e) {
+  transport.publishEvent(proto::buttonEvent(e.key, e.longPress));
+  if (e.key == cfg::KEY_MAIN && !e.longPress) {
+    const Model& m = sm.model();
+    switch (sm.mainButton()) {
+      case StateMachine::ButtonAction::MenuShown:
+        transport.publishEvent(proto::simpleEvent("menu_shown", m.table));
+        break;
+      case StateMachine::ButtonAction::BillRequest:
+        transport.publishEvent(proto::simpleEvent("bill_request", m.table, "dot"));
+        break;
+      case StateMachine::ButtonAction::WaiterCall:
+        transport.publishEvent(proto::waiterCall(m.table, m.hasOrder ? m.order.id : String()));
+        break;
+      default:
+        break;
+    }
+  } else if (e.key == cfg::KEY_SLEEP && e.longPress) {
+    Serial.println("[energia] apagar: pendiente (fase 6)");
+  }
+}
+
+bool onMessage(const char* json, size_t len, String& reply) {
+  proto::Command cmd;
+  if (!proto::parse(json, len, cmd, reply)) {
+    Serial.printf("[cmd] rechazado: %s\n", reply.c_str());
+    return false;
+  }
+  if (cmd.type == proto::CmdType::RequestBill) {
+    // Desde la web: el Dot lo muestra y avisa al TPV por el mismo camino que el boton
+    if (sm.billRequest()) {
+      const char* src = cmd.source.length() ? cmd.source.c_str() : "web";
+      transport.publishEvent(proto::simpleEvent("bill_request", sm.model().table, src));
+    }
+    return true;
+  }
+  if (cmd.type == proto::CmdType::CallWaiter) {
+    // Desde la web: igual que el boton del Dot fuera de la carta
+    if (sm.waiterCall()) {
+      const Model& m = sm.model();
+      const char* src = cmd.source.length() ? cmd.source.c_str() : "web";
+      transport.publishEvent(proto::waiterCall(m.table, m.hasOrder ? m.order.id : String(), src));
+    }
+    return true;
+  }
+  if (cmd.type == proto::CmdType::DebugButton) {
+    onButton({cmd.key, cmd.longPress});
+    return true;
+  }
+  if (!sm.apply(cmd, reply)) {
+    Serial.printf("[cmd] no aplicado: %s\n", reply.c_str());
+    return false;
+  }
+  return true;
+}
+
+}  // namespace
+
+void setup() {
+  // RX se usa como boton (KEY4), asi que el puerto serie solo transmite
+  Serial.begin(115200, SERIAL_8N1, SERIAL_TX_ONLY);
+  delay(200);
+  Serial.printf("\n\nDOT %s arrancando\n", cfg::DOT_ID);
+
+  buttons.begin(onButton);
+  leds::begin();
+  gfx::begin();
+  sm.begin(cfg::DEFAULT_TABLE);
+  nfc::begin();
+
+  // Red principal + redes extra opcionales de secrets.h (WIFI_EXTRA)
+  static const WifiNet nets[] = {
+      {WIFI_SSID, WIFI_PASS},
+#ifdef WIFI_EXTRA
+      WIFI_EXTRA
+#endif
+  };
+  wifi.begin(nets, sizeof(nets) / sizeof(nets[0]), cfg::HOSTNAME);
+  power::begin();
+  bool ok = wifi.waitConnected(cfg::WIFI_CONNECT_TIMEOUT_MS);
+  refreshNetInfo();
+  sm.setConnected(ok, /*immediate=*/true);
+  linkUp = ok;  // con MQTT, el primer loop() lo corrige mientras conecta
+
+  transport.begin(onMessage);
+  publishStatus();
+
+#ifdef OTA_PASS
+  ota::begin(cfg::HOSTNAME, OTA_PASS,
+             {[]() {
+                // Libera la memoria del TLS y avisa a las web apps antes de escribir
+                leds::off();
+                transport.stop();
+                screens::updating();
+              },
+              [](const char*) {
+                // Fallo a medias: reiniciar deja todo limpio con el firmware actual
+                delay(500);
+                ESP.restart();
+              }});
+#endif
+}
+
+void loop() {
+#ifdef OTA_PASS
+  ota::loop();  // durante una subida bloquea aqui hasta terminar
+#endif
+  wifi.loop();
+  transport.loop();
+  bool link = wifi.connected() && transport.connected();
+  if (link != linkUp) {
+    linkUp = link;
+    Serial.printf("[enlace] %s\n", link ? "conectado" : "desconectado");
+    refreshNetInfo();
+    sm.setConnected(link);  // con periodo de gracia: cortes breves no se ven
+    publishStatus();
+  }
+  buttons.poll();
+  sm.tick();
+
+  // Antes de dibujar: asi los LEDs y el NFC ya estan listos cuando aparece la pantalla
+  leds::setMode(ledModeFor(sm.model().state));
+  leds::loop();
+  String nfcBefore = nfc::url();
+  bool nfcWas = nfc::present();
+  nfc::poll();
+  syncNfc();
+
+  if (sm.takeDirty()) {
+    refreshNetInfo();
+    screens::render(sm.model());  // bloquea ~2 s durante el refresco
+  }
+  if (sm.takeStateChanged() || nfc::url() != nfcBefore || nfc::present() != nfcWas ||
+      millis() - lastStatusAt >= cfg::STATUS_EVERY_MS) {
+    publishStatus();
+  }
+}

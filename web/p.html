@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Pagamento · Getnet</title>
+<link rel="stylesheet" href="css/app.css">
+<style>
+  .hero { text-align: center; padding: 22px 18px; }
+  .hero .amount { font-size: 46px; margin: 4px 0; }
+  .secure { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; color: var(--muted); margin-top: 12px; }
+  .pixqr { display: flex; justify-content: center; margin: 6px 0 12px; }
+  .pixqr svg { width: 200px; height: 200px; }
+  .code { font: 12px ui-monospace, Menlo, monospace; word-break: break-all; background: #f4f4f6; border-radius: 10px; padding: 10px; max-height: 64px; overflow: hidden; }
+  .pixlogo { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #32bcad; }
+  .pixlogo i { width: 18px; height: 18px; background: #32bcad; transform: rotate(45deg); border-radius: 4px; display: inline-block; }
+  button.pix { background: #32bcad; }
+</style>
+</head><body>
+
+<div class="bar">
+  <div class="brand"><img src="img/getnet-red.png" alt="Getnet"></div>
+  <span id="pTable" class="muted" style="font-weight:600"></span>
+</div>
+
+<div class="wrap">
+  <div id="vLoading" class="center"><div class="spinner"></div><div class="muted">Carregando a conta…</div></div>
+
+  <div id="vNone" class="center hidden">
+    <h2 style="margin:0 0 8px">Conta indisponível</h2>
+    <p id="noneText" class="muted"></p>
+  </div>
+
+  <div id="vOpen" class="hidden">
+    <div class="card hero">
+      <div class="muted" id="venue"></div>
+      <div class="amount num" id="amount"></div>
+      <div id="concept" style="font-size:15px"></div>
+      <div id="paidInfo" class="muted num" style="font-size:14px;margin-top:6px"></div>
+    </div>
+    <button id="bPix" class="pix"><span class="pixlogo" style="color:#fff"><i style="background:#fff"></i></span>Pagar com Pix</button>
+    <div class="secure">🔒 Pagamento seguro Getnet</div>
+  </div>
+
+  <div id="vPix" class="hidden">
+    <div class="card" style="text-align:center">
+      <div class="pixlogo" style="justify-content:center;margin-bottom:6px"><i></i>Pix</div>
+      <div class="amount num" id="pixAmount" style="font-size:32px"></div>
+      <div class="pixqr" id="pixQr"></div>
+      <div class="muted" style="font-size:14px;margin-bottom:6px">Pix Copia e Cola</div>
+      <div class="code" id="pixCode"></div>
+      <button id="bCopy" class="ghost small" style="margin-top:10px">Copiar código</button>
+    </div>
+    <button id="bPaid" class="pix">Simular pagamento no banco</button>
+    <button id="bBack" class="ghost" style="margin-top:10px">Voltar</button>
+    <div class="secure">Demonstração: nenhum valor é cobrado</div>
+  </div>
+
+  <div id="vProcessing" class="center hidden">
+    <div class="spinner"></div>
+    <h2 style="margin:0 0 6px">Confirmando o Pix…</h2>
+    <div class="muted">Aguardando o banco</div>
+  </div>
+
+  <div id="vDone" class="hidden">
+    <div class="card center" style="padding:32px 20px">
+      <div class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div>
+      <h2 style="margin:0 0 4px;font-size:22px;text-transform:none;letter-spacing:0;color:var(--ink)">Pagamento aprovado</h2>
+      <div class="amount num" id="okAmount" style="font-size:34px"></div>
+      <div style="text-align:left;margin-top:18px">
+        <div class="kv"><span>Forma</span><b id="okMethod"></b></div>
+        <div class="kv"><span>Referência</span><b id="okRef" class="num"></b></div>
+        <div class="kv"><span>Mesa</span><b id="okTable"></b></div>
+      </div>
+      <p style="margin:18px 0 0;font-weight:600">Obrigado pela visita!</p>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/dot.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const { money, demo } = Dot;
+const orderId = new URLSearchParams(location.search).get('o');
+const bus = Dot.connect('pagamento');
+
+const views = ['vLoading', 'vNone', 'vOpen', 'vPix', 'vProcessing', 'vDone'];
+let view = 'vLoading';
+function show(v) { view = v; views.forEach((x) => $(x).classList.toggle('hidden', x !== v)); }
+let lastPayment = null;
+
+// ---------- Pix "copia e cola" (formato BR Code; chave de demonstração inexistente) ----------
+function tlv(id, v) { return id + String(v.length).padStart(2, '0') + v; }
+function crc16(s) {
+  let c = 0xffff;
+  for (let i = 0; i < s.length; i++) {
+    c ^= s.charCodeAt(i) << 8;
+    for (let b = 0; b < 8; b++) c = c & 0x8000 ? (c << 1) ^ 0x1021 : c << 1;
+    c &= 0xffff;
+  }
+  return c.toString(16).toUpperCase().padStart(4, '0');
+}
+function pixCode(o) {
+  const ascii = (s) => s.normalize('NFD').replace(/[^\x20-\x7e]/g, '').toUpperCase();
+  const p = tlv('00', '01') +
+    tlv('26', tlv('00', 'br.gov.bcb.pix') + tlv('01', 'demo@getnet-dot.invalid')) +
+    tlv('52', '0000') + tlv('53', '986') + tlv('54', (Dot.pending(o) / 100).toFixed(2)) +
+    tlv('58', 'BR') + tlv('59', ascii(demo.venue || 'GETNET DOT').slice(0, 25)) +
+    tlv('60', 'SAO PAULO') + tlv('62', tlv('05', 'DOT' + o.id)) + '6304';
+  return p + crc16(p);
+}
+
+// ---------- Conta ----------
+function render(o) {
+  $('pTable').textContent = 'Mesa ' + o.table;
+  $('venue').textContent = demo.venue || '';
+  $('amount').textContent = money(Dot.pending(o));
+  $('concept').textContent = o.concept || '';
+  $('paidInfo').textContent = o.paid ? `Já pago ${money(o.paid)} de ${money(o.total)}` : '';
+}
+function onOrder(o) {
+  if (lastPayment || view === 'vProcessing') return;
+  if (o === undefined) return;
+  const none = (t) => { $('noneText').textContent = t; show('vNone'); };
+  if (!orderId) return none('Escaneie o QR do Dot para pagar.');
+  if (!o || o.id !== orderId) return none('Peça ao garçom para mostrar o código de novo no Dot.');
+  if (o.status === 'cancelled') return none('O garçom cancelou esta conta.');
+  if (o.status === 'paid') { $('pTable').textContent = 'Mesa ' + o.table; return none('Esta conta já está paga. Obrigado!'); }
+  render(o);
+  if (view === 'vPix') return;  // o QR do Pix continua na tela
+  show('vOpen');
+}
+bus.on('order', onOrder);
+bus.on('error', (m) => Dot.toast(m, 'bad'));
+if (!orderId) onOrder(null);
+
+// ---------- Pagamento ----------
+$('bPix').onclick = () => {
+  const o = bus.order;
+  if (!o) return;
+  const code = pixCode(o);
+  $('pixAmount').textContent = money(Dot.pending(o));
+  $('pixCode').textContent = code;
+  if (window.qrcode) {
+    const q = qrcode(0, 'M');
+    q.addData(code);
+    q.make();
+    $('pixQr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  }
+  show('vPix');
+};
+$('bBack').onclick = () => show('vOpen');
+$('bCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('pixCode').textContent); Dot.toast('Código copiado', 'ok'); }
+  catch (e) { Dot.toast('Não foi possível copiar', 'bad'); }
+};
+$('bPaid').onclick = () => {
+  show('vProcessing');
+  setTimeout(() => {
+    // Aplica sobre a conta mais recente
+    const o = bus.order;
+    if (!o || o.id !== orderId || o.status !== 'open') { view = 'vLoading'; onOrder(o); return; }
+    const [next, p] = Dot.addPayment(o, Dot.pending(o), demo.payMethod || 'Pix', 'Cliente');
+    if (bus.setOrder(next) && bus.cmd(Dot.progressCmd(next))) {
+      lastPayment = p;
+      $('okAmount').textContent = money(p.amount);
+      $('okMethod').textContent = p.method;
+      $('okRef').textContent = p.ref;
+      $('okTable').textContent = next.table;
+      show('vDone');
+      Dot.vibrate(80);
+    } else {
+      show('vOpen');
+    }
+  }, 1800);
+};
+</script>
+</body></html>

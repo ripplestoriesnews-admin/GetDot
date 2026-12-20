@@ -1,0 +1,205 @@
+#include "state/StateMachine.h"
+
+#include "config.h"
+
+const char* stateName(State s) {
+  switch (s) {
+    case State::Idle:    return "IDLE";
+    case State::Menu:    return "MENU";
+    case State::Charge:  return "CHARGE";
+    case State::Partial: return "PARTIAL";
+    case State::Paid:    return "PAID";
+    case State::Waiter:  return "WAITER";
+    case State::Offline: return "OFFLINE";
+  }
+  return "?";
+}
+
+void StateMachine::begin(const String& table) {
+  m_ = Model();
+  m_.table = table;
+  enteredAt_ = millis();
+  dirty_ = stateChanged_ = true;
+}
+
+void StateMachine::go(State s) {
+  if (s != m_.state) {
+    Serial.printf("[estado] %s -> %s\n", stateName(m_.state), stateName(s));
+    stateChanged_ = true;
+  }
+  m_.state = s;
+  enteredAt_ = millis();
+  dirty_ = true;
+}
+
+void StateMachine::clearOrder() {
+  m_.order = Order();
+  m_.hasOrder = false;
+}
+
+// Estado al que volver tras WAITER u OFFLINE: depende solo del pedido.
+State StateMachine::resumeTarget() const {
+  if (!m_.hasOrder) return State::Idle;
+  return m_.order.paid > 0 ? State::Partial : State::Charge;
+}
+
+bool StateMachine::apply(const proto::Command& c, String& error) {
+  using proto::CmdType;
+  if (c.table.length()) m_.table = c.table;
+
+  switch (c.type) {
+    case CmdType::ShowCharge: {
+      Order o;
+      o.id = c.order;
+      o.title = c.title;
+      o.qrTitle = c.qrTitle;
+      o.qr = c.qr;
+      o.footer = c.footer;
+      o.detail[0] = c.detail[0];
+      o.detail[1] = c.detail[1];
+      o.total = c.total;
+      o.paid = 0;
+      o.pending = c.total;
+      m_.order = o;
+      m_.hasOrder = true;
+      go(State::Charge);
+      return true;
+    }
+
+    case CmdType::PaymentUpdate: {
+      Order& o = m_.order;
+      if (c.order.length()) o.id = c.order;
+      if (c.qr.length()) o.qr = c.qr;
+      if (c.footer.length()) o.footer = c.footer;
+      o.paid = c.paid;
+      o.pending = c.pending;
+      o.total = c.total >= 0 ? c.total : c.paid + c.pending;
+      m_.hasOrder = true;
+      if (o.pending <= 0) {
+        m_.paidAmount = o.total;
+        clearOrder();
+        go(State::Paid);
+      } else {
+        if (!o.qr.length()) {
+          error = "No hay QR: envia antes show_charge o incluye qr";
+          return false;
+        }
+        go(State::Partial);
+      }
+      return true;
+    }
+
+    case CmdType::PaymentDone:
+      m_.paidAmount = c.amount >= 0 ? c.amount : (m_.hasOrder ? m_.order.total : 0);
+      clearOrder();
+      go(State::Paid);
+      return true;
+
+    case CmdType::ShowMenu:
+    case CmdType::SetMenu: {
+      Menu& mn = m_.menu;
+      if (c.qr.length()) mn.url = c.qr;
+      if (c.title.length()) mn.title = c.title;
+      if (c.detail[0].length() || c.detail[1].length()) {
+        mn.lines[0] = c.detail[0];
+        mn.lines[1] = c.detail[1];
+      }
+      if (c.type == CmdType::ShowMenu) go(State::Menu);
+      else if (m_.state == State::Menu) dirty_ = true;
+      return true;
+    }
+
+    case CmdType::Reset:
+      clearOrder();
+      go(State::Idle);
+      return true;
+
+    case CmdType::WaiterAck:
+      m_.waiterAcked = true;
+      go(State::Waiter);
+      return true;
+
+    default:
+      error = "Comando no aplicable en la maquina de estados";
+      return false;
+  }
+}
+
+StateMachine::ButtonAction StateMachine::mainButton() {
+  if (m_.state == State::Idle) {
+    go(State::Menu);
+    return ButtonAction::MenuShown;
+  }
+  if (m_.state == State::Menu) {
+    return billRequest() ? ButtonAction::BillRequest : ButtonAction::None;
+  }
+  return waiterCall() ? ButtonAction::WaiterCall : ButtonAction::None;
+}
+
+bool StateMachine::waiterCall() {
+  if (m_.state == State::Waiter || m_.state == State::Offline) return false;
+  waiterReturn_ = m_.state == State::Menu ? State::Menu : State::Idle;
+  m_.waiterAcked = false;
+  m_.billRequested = false;
+  go(State::Waiter);
+  return true;
+}
+
+bool StateMachine::billRequest() {
+  if (m_.state == State::Offline) return false;
+  if (m_.state == State::Waiter && m_.billRequested) return false;  // ya pedida
+  if (m_.state != State::Waiter) {
+    waiterReturn_ = m_.state == State::Menu ? State::Menu : State::Idle;
+  }
+  m_.waiterAcked = false;
+  m_.billRequested = true;
+  go(State::Waiter);
+  return true;
+}
+
+void StateMachine::setConnected(bool connected, bool immediate) {
+  bool was = m_.net.connected;
+  m_.net.connected = connected;
+  if (!connected) {
+    if (was || immediate) disconnectedAt_ = millis();
+    if (immediate && m_.state != State::Offline) go(State::Offline);
+  } else if (m_.state == State::Offline) {
+    go(resumeTarget());
+  }
+}
+
+void StateMachine::setNetInfo(const NetInfo& n) {
+  bool connected = m_.net.connected;
+  m_.net = n;
+  m_.net.connected = connected;
+}
+
+void StateMachine::tick() {
+  uint32_t now = millis();
+  uint32_t in = now - enteredAt_;
+  if (m_.state == State::Paid && in >= cfg::PAID_SCREEN_MS) {
+    go(State::Idle);
+  } else if (m_.state == State::Menu && in >= cfg::MENU_SCREEN_MS) {
+    go(State::Idle);
+  } else if (m_.state == State::Waiter &&
+             in >= (m_.billRequested ? cfg::BILL_SCREEN_MS : cfg::WAITER_SCREEN_MS)) {
+    // Sin cuenta abierta, vuelve a la carta si se llamo desde ella
+    go(!m_.hasOrder && waiterReturn_ == State::Menu ? State::Menu : resumeTarget());
+  }
+  if (!m_.net.connected && m_.state != State::Offline &&
+      now - disconnectedAt_ >= cfg::OFFLINE_GRACE_MS) {
+    go(State::Offline);
+  }
+}
+
+bool StateMachine::takeDirty() {
+  bool d = dirty_;
+  dirty_ = false;
+  return d;
+}
+
+bool StateMachine::takeStateChanged() {
+  bool c = stateChanged_;
+  stateChanged_ = false;
+  return c;
+}

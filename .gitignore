@@ -1,0 +1,10 @@
+.pio/
+.vscode/
+src/secrets.h
+secrets.ini
+assets_src/fonts/*.otf
+assets_src/fonts/*.ttf
+web/js/config.js
+.env*
+.vercel
+*.zip

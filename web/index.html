@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Getnet Dot · Demo</title>
+<link rel="stylesheet" href="css/app.css">
+<style>
+  .hero { text-align: center; padding: 40px 0 24px; }
+  .hero img { height: 40px; }
+  .hero h1 { font-size: 22px; margin: 14px 0 4px; }
+  a.tile { display: block; text-decoration: none; color: inherit; }
+  a.tile .card { display: flex; justify-content: space-between; align-items: center; }
+  a.tile b { font-size: 18px; }
+  a.tile small { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
+  a.tile .go { font-size: 22px; color: var(--red); }
+</style>
+</head><body>
+<div class="wrap">
+  <div class="hero">
+    <img src="img/getnet-red.png" alt="Getnet">
+    <h1>Dot · demo de pago en mesa</h1>
+    <div class="muted" id="demoName"></div>
+    <span id="pDot" class="pill">Conectando…</span>
+  </div>
+
+  <a class="tile" href="tpv.html"><div class="card"><div><b>TPV del camarero</b><small>Lanzar la cuenta, ver pagos y avisos</small></div><span class="go">→</span></div></a>
+  <a class="tile" href="control.html"><div class="card"><div><b>Control del Dot</b><small>Pantallas, botón simulado y mensajes</small></div><span class="go">→</span></div></a>
+  <a class="tile" href="menu.html"><div class="card"><div><b>Carta (cliente)</b><small>Lo que abre el QR del Dot en reposo</small></div><span class="go">→</span></div></a>
+  <a class="tile hidden" id="payTile"><div class="card"><div><b>Página de pago</b><small id="payInfo"></small></div><span class="go">→</span></div></a>
+  <p class="muted" style="font-size:14px;text-align:center">El cliente llega a la página de pago escaneando el QR del Dot.</p>
+</div>
+<script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/dot.js"></script>
+<script>
+const bus = Dot.connect('inicio');
+document.getElementById('demoName').textContent = Dot.demo.name || '';
+const $ = (id) => document.getElementById(id);
+function render() {
+  const p = $('pDot');
+  if (!bus.connected) { p.className = 'pill bad'; p.textContent = 'Sin servidor'; }
+  else if (bus.online === false) { p.className = 'pill bad'; p.textContent = 'Dot desconectado'; }
+  else if (bus.online) { p.className = 'pill ok'; p.textContent = 'Dot en línea'; }
+  const o = bus.order, t = $('payTile');
+  if (o && o.status === 'open') {
+    t.href = Dot.payUrl(o);
+    $('payInfo').textContent = `Cuenta de la mesa ${o.table} · ${Dot.money(Dot.pending(o))} pendiente`;
+    t.classList.remove('hidden');
+  } else t.classList.add('hidden');
+}
+bus.on('conn', render).on('online', render).on('order', render);
+bus.on('error', (m) => Dot.toast(m, 'bad'));
+</script>
+</body></html>
