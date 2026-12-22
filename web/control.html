@@ -38,6 +38,24 @@
     <a id="bLink" class="btn ghost" target="_blank" rel="noopener">Página de pago de la cuenta actual ↗</a>
   </div>
 
+  <div class="card stack">
+    <h2>Pago dividido · otros clientes (simulados)</h2>
+    <div id="simInfo" class="muted" style="font-size:15px"></div>
+    <button id="bShare" class="ghost">Pagar una parte (otro cliente)</button>
+    <label style="display:flex;align-items:center;gap:10px;font-weight:600">
+      <input type="checkbox" id="simAuto" style="width:22px;height:22px">
+      Simular otros clientes (automático)
+    </label>
+    <div class="field" style="padding:0">
+      <span class="muted" style="font-size:15px">Un pago cada</span>
+      <select id="simEvery" style="font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line)">
+        <option value="5">5 s</option><option value="8" selected>8 s</option><option value="15">15 s</option><option value="30">30 s</option>
+      </select>
+    </div>
+    <div class="muted" style="font-size:13px">En automático aparecen como conectados en la página de pago y van pagando partes,
+      pero siempre dejan una para el móvil de la demo. El botón manual puede pagar cualquiera, también la última.</div>
+  </div>
+
   <div class="card">
     <h2>Mensajes</h2>
     <pre id="log" class="log"></pre>
@@ -90,6 +108,56 @@ $('bRaw').onclick = () => {
   try { send(JSON.parse($('raw').value)); } catch (e) { Dot.toast('JSON no válido: ' + e.message, 'bad'); }
 };
 
+// ---------- Otros clientes simulados ----------
+const SIM_METHODS = [['Pix'], ['Cartão de crédito', 'Mastercard •••• 5454'], ['Pix'], ['Cartão de crédito', 'Visa •••• 1881']];
+function payShare() {
+  const o = bus.order;
+  if (!o || o.status !== 'open' || !Dot.shares(o)) { Dot.toast('No hay cuenta dividida abierta', 'bad'); return false; }
+  const k = Dot.sharesPaid(o);
+  const [method, card] = SIM_METHODS[k % SIM_METHODS.length];
+  const extra = { share: true, sim: true };
+  if (card) extra.card = card;
+  const [next] = Dot.addPayment(o, Dot.shareAmount(o), method, `Cliente ${k + 2}`, extra);
+  if (!bus.setOrder(next)) return false;
+  send(Dot.progressCmd(next));
+  return true;
+}
+$('bShare').onclick = payShare;
+
+// Presencia de los simulados: sim-1..sim-(N-1), siempre los mismos ids
+let simShown = 0;
+function simPresence() {
+  const o = bus.order;
+  const want = $('simAuto').checked && o && o.status === 'open' && Dot.shares(o) ? Dot.shares(o) - 1 : 0;
+  if (!bus.client || !bus.client.connected) return;
+  for (let i = 1; i <= Math.max(want, simShown); i++) {
+    const t = bus.topics.guests + 'sim-' + i;
+    if (i <= want) bus.client.publish(t, JSON.stringify({ order: o.id, at: Date.now() }), { qos: 0, retain: true });
+    else bus.client.publish(t, '', { qos: 0, retain: true });
+  }
+  simShown = want;
+}
+setInterval(simPresence, 15000);
+$('simAuto').onchange = () => { lastChange = Date.now(); simPresence(); render(); };
+window.addEventListener('pagehide', () => { $('simAuto').checked = false; simPresence(); });
+
+// Automático: un pago cada X s desde el último cambio de la cuenta, dejando una
+// parte para el móvil de la demo hasta que este haya pagado la suya.
+let lastChange = Date.now(), lastSig = '';
+bus.on('order', (o) => {
+  const sig = o ? `${o.id}|${o.payments.length}|${Dot.shares(o)}` : '';
+  if (sig !== lastSig) { lastSig = sig; lastChange = Date.now(); simPresence(); }
+});
+setInterval(() => {
+  const o = bus.order;
+  if (!$('simAuto').checked || !o || o.status !== 'open' || !Dot.shares(o)) return;
+  if (Date.now() - lastChange < +$('simEvery').value * 1000) return;
+  const left = Dot.shares(o) - Dot.sharesPaid(o);
+  const demoPaid = o.payments.some((p) => p.share && !p.sim);
+  if (left > 1 || demoPaid) payShare();
+  lastChange = Date.now();
+}, 1000);
+
 function fmtUp(s) { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${m} min` : `${m} min ${s % 60} s`; }
 function render() {
   const p = $('pDot');
@@ -99,6 +167,10 @@ function render() {
   const s = bus.status, o = bus.order;
   $('st').textContent = (s ? `Pantalla: ${s.state} · Mesa ${s.table}\nWiFi ${s.rssi} dBm · RAM libre ${s.heap} B · encendido hace ${fmtUp(s.uptime)}` : 'Sin datos del Dot') +
     (o ? `\nCuenta ${o.id} (mesa ${o.table}): ${o.status} · pagado ${money(o.paid)} de ${money(o.total)}` : '\nSin cuenta');
+  const n = o && o.status === 'open' ? Dot.shares(o) : 0;
+  $('simInfo').textContent = n ? `Dividida en ${n} · ${Dot.sharesPaid(o)} de ${n} partes pagadas · parte ${money(Dot.shareAmount(o))}`
+    : 'La cuenta no está dividida: divídela desde la página de pago.';
+  $('bShare').disabled = !n;
   const link = $('bLink');
   if (o && o.status === 'open') { link.href = Dot.payUrl(o); link.classList.remove('hidden'); } else link.classList.add('hidden');
 }

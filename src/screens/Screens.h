@@ -14,6 +14,7 @@ void idle(const Model& m);
 void menu(const Model& m);
 void charge(const Model& m);
 void partial(const Model& m);
+void split(const Model& m);  // CHARGE/PARTIAL con la cuenta dividida
 void paid(const Model& m);
 void waiter(const Model& m);
 void offline(const Model& m);

@@ -37,6 +37,7 @@
     </div>
     <div class="amount num" id="cTotal" style="font-size:34px;margin-top:8px"></div>
     <div class="muted" id="cConcept" style="font-size:15px"></div>
+    <div id="cSplit" class="hidden" style="font-size:15px;font-weight:600;margin-top:4px"></div>
     <div class="progress"><i id="cBar" style="width:0"></i></div>
     <ul id="cPayments" class="payments"></ul>
     <div class="row" style="margin-top:12px">
@@ -101,10 +102,11 @@ document.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => {
   renderNew();
 });
 // Atalhos do cardápio: somam o preço e acrescentam o item à descrição
-const counts = {};
+const counts = {}, prices = {};
 Dot.demo.menu.forEach((sec) => sec.items.forEach((it) => {
   const b = document.createElement('button');
   b.textContent = `${it.name} · ${money(it.price)}`;
+  prices[it.name] = it.price;
   b.onclick = () => {
     counts[it.name] = (counts[it.name] || 0) + 1;
     st.cents = String((+st.cents || 0) + it.price);
@@ -119,7 +121,10 @@ $('bSend').onclick = () => {
   const cur = bus.order;
   if (cur && cur.status === 'open' && cur.paid > 0 &&
       !confirm(`A mesa ${cur.table} tem pagamentos parciais. Substituir a conta?`)) return;
-  const o = Dot.newOrder({ table: st.table, base: +st.cents, concept: $('concept').value });
+  // Desglose: só se o valor bate com os itens do cardápio (senão vale o texto livre)
+  const items = Object.entries(counts).map(([name, qty]) => ({ name, qty, price: prices[name] }));
+  const sum = items.reduce((a, i) => a + i.qty * i.price, 0);
+  const o = Dot.newOrder({ table: st.table, base: +st.cents, concept: $('concept').value, items: sum === +st.cents ? items : [] });
   if (bus.setOrder(o) && bus.cmd(Dot.chargeCmd(o))) {
     Dot.toast(`Cobrança de ${money(o.total)} enviada ao Dot`, 'ok');
     st.cents = ''; $('concept').value = ''; for (const k in counts) delete counts[k];
@@ -139,6 +144,9 @@ function renderCurrent(o) {
   const tag = $('cTag');
   tag.className = 'tag ' + o.status;
   tag.textContent = o.status === 'paid' ? 'Paga' : (o.paid ? 'Pago parcial' : 'Aguardando pagamento');
+  const n = Dot.shares(o);
+  $('cSplit').classList.toggle('hidden', !n);
+  if (n) $('cSplit').textContent = `Dividida em ${n} · ${Dot.sharesPaid(o)} de ${n} partes pagas`;
   $('cTotal').textContent = money(o.total);
   $('cConcept').textContent = o.concept || '';
   $('cBar').style.width = (o.total ? 100 * o.paid / o.total : 0) + '%';
@@ -150,8 +158,8 @@ function renderCurrent(o) {
     const li = document.createElement('li');
     if (i < fresh) li.className = 'new';
     li.innerHTML = '<div><span></span><small></small></div><b class="num"></b>';
-    li.querySelector('span').textContent = p.method;
-    li.querySelector('small').textContent = `${Dot.time(p.at)} · Ref. ${p.ref}`;
+    li.querySelector('span').textContent = p.method + (p.share ? ' · parte' : '');
+    li.querySelector('small').textContent = `${Dot.time(p.at)}${p.by ? ' · ' + p.by : ''} · Ref. ${p.ref}`;
     li.querySelector('b').textContent = money(p.amount);
     $('cPayments').appendChild(li);
   });

@@ -7,6 +7,9 @@
 //    "total":2965,"detail":["Propina 10 %: 2,70 €","4 pers. · 7,41 € c/u"],
 //    "qr":"https://.../pagar?o=A7F2&d=dot01","footer":"Pedido A7F2"}
 //   {"type":"payment_update","order":"A7F2","total":2965,"paid":1000,"pending":1965}
+// Cuenta dividida a partes iguales (opcional en show_charge y payment_update):
+//   "shares":4,"shares_paid":2   -> el Dot dibuja una fila de 4 casillas, 2 llenas
+//   "shares":0                   -> sin dividir
 //   {"type":"payment_done","order":"A7F2","amount":2965}
 //   {"type":"reset","table":"12"}            (table opcional)
 //   {"type":"show_menu","qr":"https://.../menu.html","title":"Cardapio",
@@ -56,6 +59,7 @@ struct Command {
   String order, table, title, qr, footer, qrTitle, source;
   String detail[2];
   int32_t total = NONE, paid = NONE, pending = NONE, amount = NONE;
+  int32_t shares = NONE, sharesPaid = NONE;
   uint8_t key = 0;
   bool longPress = false;
 };

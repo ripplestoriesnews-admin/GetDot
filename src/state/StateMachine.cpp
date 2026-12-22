@@ -73,6 +73,10 @@ bool StateMachine::apply(const proto::Command& c, String& error) {
       o.total = c.total;
       o.paid = 0;
       o.pending = c.total;
+      if (c.shares > 1) {
+        o.shares = (uint8_t)min<int32_t>(c.shares, cfg::MAX_SHARES);
+        o.sharesPaid = (uint8_t)constrain(c.sharesPaid, 0, (int32_t)o.shares);
+      }
       m_.order = o;
       m_.hasOrder = true;
       go(State::Charge);
@@ -87,6 +91,8 @@ bool StateMachine::apply(const proto::Command& c, String& error) {
       o.paid = c.paid;
       o.pending = c.pending;
       o.total = c.total >= 0 ? c.total : c.paid + c.pending;
+      if (c.shares >= 0) o.shares = c.shares > 1 ? (uint8_t)min<int32_t>(c.shares, cfg::MAX_SHARES) : 0;
+      if (c.sharesPaid >= 0) o.sharesPaid = (uint8_t)min<int32_t>(c.sharesPaid, o.shares);
       m_.hasOrder = true;
       if (o.pending <= 0) {
         m_.paidAmount = o.total;

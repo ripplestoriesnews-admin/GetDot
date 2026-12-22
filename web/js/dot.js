@@ -7,6 +7,7 @@
 //   status  ultimo estado del Dot (retenido)
 //   online  "1"/"0" (retenido)
 //   order   la cuenta en curso (retenido). La comparten TPV, pagina de pago y control.
+//   guests/<id>  presencia de cada movil en la pagina de pago (retenido, latido cada 15 s)
 (function () {
   'use strict';
 
@@ -17,7 +18,7 @@
   const base = `dot/${dotId}/`;
   const topics = {
     cmd: base + 'cmd', evt: base + 'evt', status: base + 'status',
-    online: base + 'online', order: base + 'order',
+    online: base + 'online', order: base + 'order', guests: base + 'guests/',
   };
 
   // ---------- Utilidades ----------
@@ -69,6 +70,7 @@
       online: null,       // Dot conectado al broker
       status: null,       // ultimo status del Dot
       order: undefined,   // undefined = aun no se sabe; null = no hay cuenta
+      guests: {},         // presencia: id -> { order, at }
       on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); return bus; },
       emit(ev, ...a) {
         (listeners[ev] || []).forEach((f) => { try { f(...a); } catch (e) { console.error(e); } });
@@ -122,6 +124,18 @@
     client.on('message', (topic, payload) => {
       const kind = topic.slice(base.length);
       const text = payload.toString();
+      if (kind.startsWith('guests/')) {
+        const id = kind.slice(7);
+        let g = null;
+        if (text) { try { g = JSON.parse(text); } catch (e) { /* ignorar */ } }
+        if (g && g.at) {
+          // Restos de visitas antiguas: se borran del servidor
+          if (Date.now() - g.at > GUEST_GC_MS) publish(topic, null, true);
+          else bus.guests[id] = g;
+        } else delete bus.guests[id];
+        bus.emit('guests', bus.guests);
+        return;
+      }
       if (kind === 'online') {
         const was = bus.online;
         bus.online = text === '1';
@@ -137,17 +151,36 @@
       else if (kind === 'evt' && j) bus.emit('evt', j);
       else if (kind === 'cmd' && j) bus.emit('cmd', j);
     });
+    // Presencia: anuncia este movil en la cuenta orderId mientras la pagina este abierta
+    bus.join = (orderId, id = 'g-' + newId() + newId()) => {
+      const beat = () => {
+        if (client && client.connected) publish(topics.guests + id, { order: orderId, at: Date.now() }, true);
+      };
+      client && client.on('connect', beat);
+      beat();
+      setInterval(beat, GUEST_BEAT_MS);
+      const leave = () => { if (client && client.connected) client.publish(topics.guests + id, '', { qos: 0, retain: true }); };
+      window.addEventListener('pagehide', leave);
+      return { id, beat, leave };
+    };
+    // Personas conectadas ahora mismo a la cuenta orderId
+    bus.guestsFor = (orderId) => Object.values(bus.guests)
+      .filter((g) => g.order === orderId && Date.now() - g.at < GUEST_ALIVE_MS).length;
     return bus;
   }
+  const GUEST_BEAT_MS = 15000, GUEST_ALIVE_MS = 45000, GUEST_GC_MS = 10 * 60 * 1000;
 
   // ---------- Cuenta ----------
   // Importes siempre en centimos.
   // concept: texto libre ("2x Cappuccino, 1x Pao de queijo"); people y tipPct opcionales
-  function newOrder({ table, base: amount, concept = '', people = 1, tipPct = 0 }) {
+  // items: desglose opcional [{ name, qty, price }] (precio unitario en centimos)
+  // split: null o { shares: N } cuando la mesa divide a partes iguales
+  function newOrder({ table, base: amount, concept = '', people = 1, tipPct = 0, items = [] }) {
     const tip = Math.round(amount * tipPct / 100);
     const now = Date.now();
     return {
       id: newId(), table: String(table), concept: String(concept).trim(),
+      items: items.filter((i) => i.qty > 0), split: null,
       people: Math.max(1, people | 0),
       base: amount, tipPct, tip, total: amount + tip,
       paid: 0, payments: [], status: 'open', created: now, updated: now,
@@ -156,10 +189,28 @@
   const pending = (o) => Math.max(0, o.total - o.paid);
   const perPerson = (o) => Math.ceil(o.total / Math.max(1, o.people));
 
-  // Devuelve [cuentaNueva, pago]
-  function addPayment(o, amount, method, by) {
+  // Cuenta dividida: partes pagadas y lo que toca a la siguiente persona.
+  // La parte se calcula sobre lo pendiente, asi los centimos sueltos cuadran solos.
+  const shares = (o) => (o && o.split && o.split.shares > 1 ? o.split.shares : 0);
+  const sharesPaid = (o) => {
+    if (!shares(o)) return 0;
+    if (o.status === 'paid') return shares(o);
+    return Math.min(shares(o), o.payments.filter((p) => p.share).length);
+  };
+  const shareAmount = (o) => {
+    const left = Math.max(1, shares(o) - sharesPaid(o));
+    return Math.ceil(pending(o) / left);
+  };
+  // Codigo de venta con aspecto de identificador real (solo demo)
+  const saleCode = () => {
+    const h = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+    return `${h(8)}-${h(4)}-${h(4)}-${h(4)}-${h(12)}`;
+  };
+
+  // Devuelve [cuentaNueva, pago]. extra: { share, sim, card } se guarda en el pago.
+  function addPayment(o, amount, method, by, extra = {}) {
     amount = Math.min(amount, pending(o));
-    const p = { ref: newId() + newId().slice(0, 2), amount, method, by: by || '', at: Date.now() };
+    const p = { ref: newId() + newId().slice(0, 2), code: saleCode(), amount, method, by: by || '', at: Date.now(), ...extra };
     const paid = o.paid + amount;
     const next = {
       ...o, paid, payments: [...o.payments, p],
@@ -196,6 +247,7 @@
       title: t.chargeTitle, qr_title: t.chargeQrTitle,
       total: o.total, detail: conceptLines(o.concept), qr: payUrl(o),
       footer: (t.orderLabel || '') + o.id,
+      shares: shares(o), shares_paid: sharesPaid(o),
     };
   }
   // Carta en el Dot: set_menu la guarda (el boton la muestra), show_menu la muestra ya
@@ -208,12 +260,13 @@
     return {
       type: 'payment_update', order: o.id, total: o.total,
       paid: o.paid, pending: pending(o), qr: payUrl(o),
+      shares: shares(o), shares_paid: sharesPaid(o),
     };
   }
 
   window.Dot = {
     cfg, demo, dotId, topics, connect,
     money, newId, time, beep, vibrate, toast,
-    newOrder, pending, perPerson, addPayment, payUrl, menuUrl, reachable, chargeCmd, progressCmd, menuCmd,
+    newOrder, pending, perPerson, addPayment, shares, sharesPaid, shareAmount, payUrl, menuUrl, reachable, chargeCmd, progressCmd, menuCmd,
   };
 })();

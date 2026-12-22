@@ -8,13 +8,19 @@ window.DOT_DEMO = {
   venue: 'Café Getnet',
   table: '7',                      // mesa por defecto del TPV
   payMethod: 'Pix',
+  // Recibo (datos ficticios de demostracion, enmascarados como en un recibo real)
+  merchant: { name: 'Café Getnet', cnpj: 'XX.XXX.XXX/0001-XX' },
+  // Tarjeta de demostracion: se muestra ya rellena, el cliente no escribe datos
+  demoCard: { brand: 'Visa', last4: '4242', holder: 'CLIENTE DEMO', exp: '12/29' },
+  // Division de la cuenta: numero de partes permitido en la pagina de pago
+  split: { min: 2, max: 10 },
 
   // Textos que el Dot muestra (se mandan en cada mensaje; el firmware no los tiene fijos)
   dot: {
     menuTitle: 'Cardápio',
     menuLines: ['Aponte a câmera', 'para ver o cardápio'],
     chargeTitle: 'Total a pagar',
-    chargeQrTitle: 'Pague com Pix',
+    chargeQrTitle: 'Pague aqui',
     orderLabel: 'Pedido ',
   },
 

@@ -28,6 +28,12 @@ constexpr const char* PARTIAL_PAID = "Pago ";
 constexpr const char* PARTIAL_OF = " de ";
 constexpr const char* PARTIAL_HINT = "Use o QR ao lado";
 constexpr const char* PARTIAL_QR = "Pague o restante";
+// Cuenta dividida
+constexpr const char* SPLIT_TITLE = "Conta dividida";
+constexpr const char* SPLIT_OF = " de ";
+constexpr const char* SPLIT_PAID = " partes pagas";
+constexpr const char* SPLIT_PER = " por pessoa";
+constexpr const char* SPLIT_QR = "Pague sua parte";
 constexpr const char* QR_TOO_LONG_1 = "QR muito";
 constexpr const char* QR_TOO_LONG_2 = "longo";
 

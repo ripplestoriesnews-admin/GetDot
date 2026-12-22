@@ -59,6 +59,8 @@ bool parse(const char* json, size_t len, Command& out, String& error) {
   out.paid = cents(doc["paid"]);
   out.pending = cents(doc["pending"]);
   out.amount = cents(doc["amount"]);
+  out.shares = cents(doc["shares"]);
+  out.sharesPaid = cents(doc["shares_paid"]);
   out.key = doc["key"] | 0;
   out.longPress = doc["long"] | false;
 

@@ -13,6 +13,7 @@ struct Order {
   String id, title, qr, footer, qrTitle;
   String detail[2];
   int32_t total = 0, paid = 0, pending = 0;
+  uint8_t shares = 0, sharesPaid = 0;  // cuenta dividida a partes iguales (0 = no)
 };
 
 struct NetInfo {

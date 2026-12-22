@@ -125,6 +125,7 @@ void menu(const Model& m) {
 }
 
 void charge(const Model& m) {
+  if (m.order.shares > 1) return split(m);
   Layout l = layout();
   header(l, m);
   gfx::text(Font::Body, l.M, 40, m.order.title.length() ? m.order.title : String(txt::CHARGE_TITLE));
@@ -135,7 +136,35 @@ void charge(const Model& m) {
   footer(l, orderFooter(m), String());
 }
 
+// Cuenta dividida: pendiente, "2 de 4 partes pagas", casillas y lo que toca a cada uno
+void split(const Model& m) {
+  Layout l = layout();
+  header(l, m);
+  const Order& o = m.order;
+  gfx::text(Font::Body, l.M, 40, txt::SPLIT_TITLE);
+  amount(l.M, 76, l.colW, o.pending);
+  fitLine(l.M, 96, l.colW, String(o.sharesPaid) + txt::SPLIT_OF + String(o.shares) + txt::SPLIT_PAID);
+  // Una casilla por parte; las pagadas, rellenas
+  Adafruit_GFX& d = gfx::canvas();
+  int16_t gap = o.shares > 6 ? 3 : 5, by = 104, bh = 16;
+  int16_t bw = (l.colW - gap * (o.shares - 1)) / o.shares;
+  for (uint8_t i = 0; i < o.shares; i++) {
+    int16_t bx = l.M + i * (bw + gap);
+    if (i < o.sharesPaid) d.fillRoundRect(bx, by, bw, bh, 3, gfx::BLACK);
+    else {
+      d.drawRoundRect(bx, by, bw, bh, 3, gfx::BLACK);
+      d.drawRoundRect(bx + 1, by + 1, bw - 2, bh - 2, 2, gfx::BLACK);
+    }
+  }
+  uint8_t left = o.shares > o.sharesPaid ? o.shares - o.sharesPaid : 1;
+  int32_t each = (o.pending + left - 1) / left;
+  fitLine(l.M, 140, l.colW, money(each) + txt::SPLIT_PER);
+  qrColumn(l, txt::SPLIT_QR, o.qr);
+  footer(l, orderFooter(m), String());
+}
+
 void partial(const Model& m) {
+  if (m.order.shares > 1) return split(m);
   Layout l = layout();
   header(l, m);
   const Order& o = m.order;

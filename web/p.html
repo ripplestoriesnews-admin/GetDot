@@ -6,22 +6,104 @@
 <title>Pagamento · Getnet</title>
 <link rel="stylesheet" href="css/app.css">
 <style>
-  .hero { text-align: center; padding: 22px 18px; }
-  .hero .amount { font-size: 46px; margin: 4px 0; }
-  .secure { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; color: var(--muted); margin-top: 12px; }
-  .pixqr { display: flex; justify-content: center; margin: 6px 0 12px; }
-  .pixqr svg { width: 200px; height: 200px; }
-  .code { font: 12px ui-monospace, Menlo, monospace; word-break: break-all; background: #f4f4f6; border-radius: 10px; padding: 10px; max-height: 64px; overflow: hidden; }
-  .pixlogo { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #32bcad; }
-  .pixlogo i { width: 18px; height: 18px; background: #32bcad; transform: rotate(45deg); border-radius: 4px; display: inline-block; }
-  button.pix { background: #32bcad; }
+  :root { --teal: #0f9d8a; --teal-bg: #e3f4f1; --pix: #32bcad; }
+  .wrap { padding-bottom: 28px; }
+  h1.title { font-size: 22px; margin: 6px 0 14px; text-align: center; }
+
+  /* Conta */
+  .line { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; font-size: 16px; }
+  .line + .line { border-top: 1px solid var(--line); }
+  .line.minor { color: var(--muted); font-size: 15px; }
+  .total { display: flex; justify-content: space-between; align-items: baseline; background: #f4f4f6; border-radius: 12px; padding: 14px; margin-top: 10px; }
+  .total span { font-weight: 600; font-size: 17px; }
+  .total b { font-size: 26px; }
+  .actions > * + * { margin-top: 10px; }
+  button.outline { background: #fff; color: var(--ink); border: 1.5px solid #cfcfd4; }
+  button.link { background: none; color: var(--red); padding: 10px; font-size: 15px; }
+
+  /* Partes */
+  .segs { display: flex; gap: 6px; margin: 12px 0 8px; }
+  .segs i { flex: 1; height: 22px; border-radius: 8px; background: #e7e7ea; transition: background .4s; }
+  .segs i.on { background: var(--teal); }
+  .chip-info { display: block; text-align: center; background: #f4f4f6; border-radius: 10px; padding: 8px; font-size: 15px; }
+  .guests { display: flex; align-items: center; justify-content: center; gap: 8px; background: #f4f4f6; border-radius: 12px; padding: 10px; font-size: 15px; font-weight: 600; }
+  .paidline { text-align: center; font-size: 21px; font-weight: 700; margin: 16px 0 4px; }
+  .mine { display: flex; justify-content: space-between; align-items: center; background: #f4f4f6; border-radius: 12px; padding: 14px; margin: 12px 0 16px; font-size: 17px; font-weight: 600; }
+  .mine b { font-size: 20px; }
+  details.bill summary { cursor: pointer; color: var(--muted); font-size: 14px; text-align: center; margin-top: 4px; }
+
+  /* Hoja de dividir */
+  .radio { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .radio i { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--red); display: inline-flex; align-items: center; justify-content: center; }
+  .radio i::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
+  .stepper.big { justify-content: center; margin: 14px 0 10px; }
+  .stepper.big output { font-size: 24px; min-width: 56px; }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .sheet-head b { font-size: 18px; }
+  .x { width: auto; background: none; color: var(--ink); padding: 4px 8px; font-size: 22px; }
+
+  /* Checkout */
+  .co-head { background: #f7f8fa; border-bottom: 1px solid var(--line); padding: 12px 16px 0; position: sticky; top: 0; z-index: 5; }
+  .co-head .inner { max-width: 480px; margin: 0 auto; }
+  .co-head .shop { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .co-head .shop img { height: 14px; }
+  .co-head .sum { font-size: 16px; margin: 4px 0 10px; }
+  .co-head .sum b { font-weight: 700; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding-bottom: 12px; }
+  .steps i { height: 4px; border-radius: 99px; background: #dcdce0; }
+  .steps i.on { background: var(--ink); }
+  .steps i.now { background: var(--teal); }
+  .co-title { font-size: 17px; font-weight: 700; margin: 8px 0 14px; }
+  .pm { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; background: #fff; color: var(--ink); border: 1.5px solid var(--line); border-radius: 12px; padding: 14px; font-size: 16px; font-weight: 500; }
+  .pm + .pm { margin-top: 10px; }
+  .pm .l { display: flex; align-items: center; gap: 10px; }
+  .pm .o { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #b9b9bf; flex: none; }
+  .pm:disabled { opacity: .45; }
+  .pm small { color: var(--muted); font-size: 12px; font-weight: 500; }
+  .badge { font-size: 10px; font-weight: 800; padding: 3px 5px; border-radius: 4px; color: #fff; letter-spacing: .02em; }
+  .b-card { background: #1a3a8f; } .b-visa { background: #1a1f71; } .b-mc { background: #eb001b; } .b-pix { background: var(--pix); }
+  .b-boleto { background: #555; } .b-apple { background: #000; } .b-google { background: #fff; color: #444; border: 1px solid #ccc; }
+  .co-foot { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 26px; padding: 0 4px; }
+  .co-foot b { color: var(--ink); }
+
+  .pixqr { display: flex; justify-content: center; margin: 14px auto; padding: 8px; border: 2px solid var(--red); border-radius: 6px; width: 216px; }
+  .pixqr svg { width: 196px; height: 196px; display: block; }
+  .center-text { text-align: center; }
+  .expire { color: var(--muted); font-size: 14px; margin: 2px 0 14px; }
+  .expire b { color: var(--ink); }
+
+  .ccard { border-radius: 16px; padding: 18px; color: #fff; background: linear-gradient(135deg, #1a1f71, #3a49b8); box-shadow: 0 8px 24px rgba(26,31,113,.3); margin: 4px 0 16px; aspect-ratio: 1.586; display: flex; flex-direction: column; justify-content: space-between; }
+  .ccard .top { display: flex; justify-content: space-between; align-items: center; }
+  .ccard .cchip { width: 38px; height: 28px; border-radius: 6px; background: linear-gradient(135deg, #e8c86a, #b8963a); }
+  .ccard .brand { font-size: 22px; font-weight: 800; font-style: italic; }
+  .ccard .num { font-size: 20px; letter-spacing: .12em; }
+  .ccard .bottom { display: flex; justify-content: space-between; font-size: 13px; opacity: .9; }
+
+  .processing { text-align: center; padding: 70px 20px; }
+  .processing .g { width: 72px; height: 72px; border-radius: 18px; background: #fff; box-shadow: var(--shadow); display: flex; align-items: center; justify-content: center; margin: 0 auto 22px; position: relative; }
+  .processing .g b { font-size: 40px; color: var(--red); font-weight: 800; }
+  .processing .g::after { content: ""; position: absolute; inset: -14px; border-radius: 50%; border: 3px solid #f0d6d6; border-top-color: var(--red); animation: spin .9s linear infinite; }
+
+  /* Confirmado / recibo */
+  .check.teal { background: var(--teal); }
+  .big-title { font-size: 26px; font-weight: 800; line-height: 1.15; margin: 0 0 6px; }
+  .due { text-align: center; background: #f4f4f6; border-radius: 10px; padding: 10px; font-size: 15px; margin-top: 8px; }
+  .rc-k { font-size: 13px; color: var(--muted); margin-top: 14px; }
+  .rc-v { font-weight: 600; }
+  .rc-sep { border-top: 1px dashed #d4d4d8; margin: 14px 0 0; }
 </style>
 </head><body>
 
-<div class="bar">
+<!-- Cabeceras: normal (conta) y de checkout (pagamento) -->
+<div class="bar" id="hMain">
   <div class="brand"><img src="img/getnet-red.png" alt="Getnet"></div>
   <span id="pTable" class="muted" style="font-weight:600"></span>
 </div>
+<div class="co-head hidden" id="hCheckout"><div class="inner">
+  <div class="shop"><img src="img/getnet-red.png" alt=""><span id="coShop"></span></div>
+  <div class="sum">Total a pagar <b class="num" id="coAmount"></b></div>
+  <div class="steps"><i id="st1"></i><i id="st2"></i><i id="st3"></i></div>
+</div></div>
 
 <div class="wrap">
   <div id="vLoading" class="center"><div class="spinner"></div><div class="muted">Carregando a conta…</div></div>
@@ -31,49 +113,130 @@
     <p id="noneText" class="muted"></p>
   </div>
 
-  <div id="vOpen" class="hidden">
-    <div class="card hero">
-      <div class="muted" id="venue"></div>
-      <div class="amount num" id="amount"></div>
-      <div id="concept" style="font-size:15px"></div>
-      <div id="paidInfo" class="muted num" style="font-size:14px;margin-top:6px"></div>
+  <!-- 01 · Sua conta -->
+  <div id="vBill" class="hidden">
+    <h1 class="title">Sua conta</h1>
+    <div class="card">
+      <div id="billLines"></div>
+      <div class="total"><span id="billTotalLabel">Total</span><b class="num" id="billTotal"></b></div>
     </div>
-    <button id="bPix" class="pix"><span class="pixlogo" style="color:#fff"><i style="background:#fff"></i></span>Pagar com Pix</button>
-    <div class="secure">🔒 Pagamento seguro Getnet</div>
+    <div class="actions">
+      <button id="bPayAll"></button>
+      <button id="bSplit" class="outline">Dividir conta</button>
+    </div>
   </div>
 
-  <div id="vPix" class="hidden">
-    <div class="card" style="text-align:center">
-      <div class="pixlogo" style="justify-content:center;margin-bottom:6px"><i></i>Pix</div>
-      <div class="amount num" id="pixAmount" style="font-size:32px"></div>
-      <div class="pixqr" id="pixQr"></div>
-      <div class="muted" style="font-size:14px;margin-bottom:6px">Pix Copia e Cola</div>
-      <div class="code" id="pixCode"></div>
-      <button id="bCopy" class="ghost small" style="margin-top:10px">Copiar código</button>
+  <!-- 03 · Pagamento da mesa -->
+  <div id="vLobby" class="hidden">
+    <h1 class="title">Pagamento da mesa</h1>
+    <div class="card">
+      <div class="guests"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 5.2a3 3 0 010 5.6M18 13.8c1.9.6 3 2.4 3 5.2"/></svg><span id="lGuests"></span></div>
+      <div class="paidline num" id="lPaid"></div>
+      <div class="segs" id="lSegs"></div>
+      <span class="chip-info" id="lShares"></span>
+      <div class="mine"><span>Sua parte</span><b class="num" id="lMine"></b></div>
+      <button id="bPayShare"></button>
+      <details class="bill"><summary>Ver a conta</summary><div id="lBill" style="margin-top:8px"></div></details>
     </div>
-    <button id="bPaid" class="pix">Simular pagamento no banco</button>
-    <button id="bBack" class="ghost" style="margin-top:10px">Voltar</button>
-    <div class="secure">Demonstração: nenhum valor é cobrado</div>
+    <button id="bPayRest" class="link"></button>
+    <button id="bResplit" class="link">Alterar divisão</button>
   </div>
 
-  <div id="vProcessing" class="center hidden">
-    <div class="spinner"></div>
-    <h2 style="margin:0 0 6px">Confirmando o Pix…</h2>
-    <div class="muted">Aguardando o banco</div>
+  <!-- Checkout · método -->
+  <div id="vMethod" class="hidden">
+    <div class="co-title">Escolha um método de pagamento</div>
+    <button class="pm" id="mCard"><span class="l"><span class="badge b-card">CARTÃO</span>Cartão <span class="badge b-mc">MC</span><span class="badge b-visa">VISA</span><small>+3</small></span><span class="o"></span></button>
+    <button class="pm" id="mPix"><span class="l"><span class="badge b-pix">PIX</span>Pix</span><span class="o"></span></button>
+    <button class="pm" disabled><span class="l"><span class="badge b-boleto">|||</span>Boleto <small>indisponível</small></span><span class="o"></span></button>
+    <button class="pm" disabled><span class="l"><span class="badge b-apple">Pay</span>Apple Pay <small>indisponível</small></span><span class="o"></span></button>
+    <button class="pm" disabled><span class="l"><span class="badge b-google">G Pay</span>Google Pay <small>indisponível</small></span><span class="o"></span></button>
+    <button class="link back" style="margin-top:14px">← Voltar</button>
   </div>
 
-  <div id="vDone" class="hidden">
-    <div class="card center" style="padding:32px 20px">
-      <div class="check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div>
-      <h2 style="margin:0 0 4px;font-size:22px;text-transform:none;letter-spacing:0;color:var(--ink)">Pagamento aprovado</h2>
-      <div class="amount num" id="okAmount" style="font-size:34px"></div>
-      <div style="text-align:left;margin-top:18px">
-        <div class="kv"><span>Forma</span><b id="okMethod"></b></div>
-        <div class="kv"><span>Referência</span><b id="okRef" class="num"></b></div>
-        <div class="kv"><span>Mesa</span><b id="okTable"></b></div>
-      </div>
-      <p style="margin:18px 0 0;font-weight:600">Obrigado pela visita!</p>
+  <!-- Checkout · Pix -->
+  <div id="vPix" class="hidden center-text">
+    <div class="co-title">Pagar com Pix</div>
+    <div class="muted" style="font-size:15px">Abra o app do banco de sua preferência, escolha a opção Pix e aponte sua câmera para o QR code.</div>
+    <div class="pixqr" id="pixQr"></div>
+    <div class="amount num" id="pixAmount" style="font-size:30px"></div>
+    <div class="expire" id="pixExpire"></div>
+    <div class="actions">
+      <button id="bCopy">Copiar código Pix</button>
+      <button id="bPixPaid" class="outline">Simular pagamento no banco</button>
     </div>
+    <button class="link change">Alterar forma de pagamento</button>
+  </div>
+
+  <!-- Checkout · Cartão -->
+  <div id="vCard" class="hidden">
+    <div class="co-title">Pagar com cartão</div>
+    <div class="ccard">
+      <div class="top"><span class="cchip"></span><span class="brand" id="ccBrand"></span></div>
+      <div class="num" id="ccNum"></div>
+      <div class="bottom"><span id="ccHolder"></span><span id="ccExp"></span></div>
+    </div>
+    <div class="card" style="padding:12px 16px">
+      <div class="kv"><span>Modalidade</span><b>Crédito à vista</b></div>
+      <div class="kv"><span>Valor</span><b class="num" id="ccAmount"></b></div>
+    </div>
+    <button id="bCardPay"></button>
+    <div class="muted center-text" style="font-size:13px;margin-top:8px">Cartão de demonstração: nenhum valor é cobrado</div>
+    <button class="link change" style="display:block;margin:6px auto 0">Alterar forma de pagamento</button>
+  </div>
+
+  <!-- Checkout · processando -->
+  <div id="vProcessing" class="hidden processing">
+    <div class="g"><b>G</b></div>
+    <h2 style="margin:0 0 6px;font-size:20px">Processando compra…</h2>
+    <div class="muted">Estamos quase lá. Por favor, não feche a página.</div>
+  </div>
+
+  <!-- 04 / 05 · Confirmado -->
+  <div id="vConfirmed" class="hidden">
+    <div class="card center" style="padding:30px 20px 22px">
+      <div class="check teal"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg></div>
+      <div class="big-title" id="cTitle"></div>
+      <div class="muted" id="cSub"></div>
+      <div class="segs" id="cSegs"></div>
+      <div class="progress hidden" id="cBarBox"><i id="cBar"></i></div>
+      <div class="paidline num" id="cPaid" style="font-size:18px"></div>
+      <div class="due num hidden" id="cDue"></div>
+      <button class="link" id="bReceipt" style="color:var(--teal);text-decoration:underline">Ver seu recibo</button>
+    </div>
+    <p class="center-text" style="font-weight:600" id="cThanks">Obrigado pela visita!</p>
+  </div>
+
+  <!-- Recibo -->
+  <div id="vReceipt" class="hidden">
+    <div class="card">
+      <div class="center-text" style="font-size:18px;font-weight:700">Recibo de pagamento</div>
+      <div class="muted center-text" style="font-size:14px;margin:4px 0 12px">Guarde ou compartilhe este recibo.</div>
+      <button id="bShare">Compartilhar</button>
+      <div class="center-text" style="margin-top:18px"><div class="rc-k" style="margin:0">Valor pago</div><div class="amount num" id="rAmount" style="font-size:30px"></div></div>
+      <div class="rc-sep"></div>
+      <div class="line minor" style="border:0"><span id="rDate"></span><span id="rTime"></span></div>
+      <div class="rc-sep" style="margin:0"></div>
+      <div class="rc-k">Pago a</div><div class="rc-v" id="rMerchant"></div><div class="muted" style="font-size:13px" id="rCnpj"></div>
+      <div class="rc-k">Forma de pagamento</div><div class="rc-v" id="rMethod"></div>
+      <div class="rc-k">Código da venda</div><div class="rc-v num" id="rCode" style="word-break:break-all"></div>
+      <div class="rc-k">Mesa e pedido</div><div class="rc-v" id="rTable"></div>
+    </div>
+    <button class="link" id="bReceiptBack">← Voltar</button>
+  </div>
+
+  <div class="co-foot hidden" id="coFoot"><span>Desenvolvido por <b>Getnet</b></span><span>Conexão segura 🔒</span></div>
+</div>
+
+<!-- 02 · Dividir conta -->
+<div class="sheet-bg hidden" id="splitSheet">
+  <div class="sheet">
+    <div class="sheet-head"><b>Dividir conta</b><button class="x" id="bSplitClose" aria-label="Fechar">×</button></div>
+    <div class="card" style="box-shadow:none;border:1.5px solid var(--line);margin-bottom:14px">
+      <div class="radio"><i></i>Dividir igualmente</div>
+      <div class="stepper big"><button id="sMinus">−</button><output id="sN"></output><button id="sPlus">+</button></div>
+      <span class="chip-info num" id="sEach"></span>
+    </div>
+    <button id="bSplitOk">Confirmar divisão</button>
   </div>
 </div>
 
@@ -87,13 +250,195 @@ const $ = (id) => document.getElementById(id);
 const { money, demo } = Dot;
 const orderId = new URLSearchParams(location.search).get('o');
 const bus = Dot.connect('pagamento');
+if (orderId) bus.join(orderId);
 
-const views = ['vLoading', 'vNone', 'vOpen', 'vPix', 'vProcessing', 'vDone'];
+// ---------- Vistas ----------
+const views = ['vLoading', 'vNone', 'vBill', 'vLobby', 'vMethod', 'vPix', 'vCard', 'vProcessing', 'vConfirmed', 'vReceipt'];
+const CHECKOUT = { vMethod: 1, vPix: 2, vCard: 2, vProcessing: 3 };
 let view = 'vLoading';
-function show(v) { view = v; views.forEach((x) => $(x).classList.toggle('hidden', x !== v)); }
-let lastPayment = null;
+function show(v) {
+  view = v;
+  views.forEach((x) => $(x).classList.toggle('hidden', x !== v));
+  const co = v in CHECKOUT;
+  $('hMain').classList.toggle('hidden', co);
+  $('hCheckout').classList.toggle('hidden', !co);
+  $('coFoot').classList.toggle('hidden', !(co || v === 'vReceipt'));
+  if (co) {
+    const n = CHECKOUT[v];
+    [1, 2, 3].forEach((i) => { $('st' + i).className = i < n ? 'on' : i === n ? 'now' : ''; });
+  }
+  if (v !== 'vPix') stopTimer();
+  window.scrollTo(0, 0);
+}
 
-// ---------- Pix "copia e cola" (formato BR Code; chave de demonstração inexistente) ----------
+// ---------- Meus pagamentos (sobrevivem a recarregar a página) ----------
+const KEY = 'dotpaid:' + orderId;
+let mine = [];
+try { mine = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { mine = []; }
+let snapshot = null;  // última versão conhecida da minha conta
+function saveMine() { try { localStorage.setItem(KEY, JSON.stringify(mine)); } catch (e) { /* sem armazenamento */ } }
+
+// ---------- Desenho ----------
+function segs(el, n, on) {
+  el.innerHTML = '';
+  for (let i = 0; i < n; i++) { const s = document.createElement('i'); if (i < on) s.className = 'on'; el.appendChild(s); }
+}
+function billLines(o, el) {
+  el.innerHTML = '';
+  const add = (l, r, cls = '') => {
+    const d = document.createElement('div');
+    d.className = 'line ' + cls;
+    d.innerHTML = '<span></span><span class="num"></span>';
+    d.firstChild.textContent = l; d.lastChild.textContent = r;
+    el.appendChild(d);
+  };
+  if (o.items && o.items.length) o.items.forEach((it) => add(`${it.qty} × ${it.name}`, money(it.qty * it.price)));
+  else add(o.concept || 'Consumo', money(o.base));
+  if (o.tip) add(`Gorjeta ${o.tipPct}%`, money(o.tip), 'minor');
+  if (o.paid) add('Já pago', '− ' + money(o.paid), 'minor');
+}
+const guestsText = (n) => n === 1 ? '1 pessoa conectada' : `${n} pessoas conectadas`;
+
+function renderBill(o) {
+  billLines(o, $('billLines'));
+  $('billTotalLabel').textContent = o.paid ? 'Falta pagar' : 'Total';
+  $('billTotal').textContent = money(Dot.pending(o));
+  $('bPayAll').textContent = 'Pagar ' + money(Dot.pending(o));
+}
+function renderLobby(o) {
+  const n = Dot.shares(o), k = Dot.sharesPaid(o), share = Dot.shareAmount(o);
+  $('lGuests').textContent = guestsText(Math.max(1, bus.guestsFor(o.id)));
+  $('lPaid').textContent = `${money(o.paid)} de ${money(o.total)} pagos`;
+  segs($('lSegs'), n, k);
+  $('lShares').textContent = `${k} de ${n} partes pagas`;
+  $('lMine').textContent = money(share);
+  $('bPayShare').textContent = 'Pagar ' + money(share);
+  const rest = Dot.pending(o);
+  $('bPayRest').classList.toggle('hidden', rest <= share);
+  $('bPayRest').textContent = `Pagar o restante (${money(rest)})`;
+  $('bResplit').classList.toggle('hidden', k > 0);
+  billLines(o, $('lBill'));
+}
+function renderConfirmed() {
+  const o = (bus.order && bus.order.id === orderId) ? bus.order : snapshot;
+  const last = mine[mine.length - 1];
+  if (!o || !last) return;
+  const done = o.status === 'paid', n = Dot.shares(o);
+  const t = $('cTitle');
+  t.textContent = done ? 'Conta paga' : 'Seu pagamento de ';
+  if (!done) {
+    const amt = document.createElement('span');
+    amt.style.whiteSpace = 'nowrap';
+    amt.textContent = money(last.amount);
+    t.append(amt, ' foi confirmado');
+  }
+  $('cSub').textContent = done ? (n ? `Todas as ${n} partes foram pagas` : 'Pagamento concluído') : '';
+  $('cSegs').classList.toggle('hidden', !n);
+  if (n) segs($('cSegs'), n, Dot.sharesPaid(o));
+  $('cBarBox').classList.toggle('hidden', !!n);
+  $('cBar').style.width = (o.total ? 100 * o.paid / o.total : 0) + '%';
+  $('cPaid').textContent = `${money(o.paid)} de ${money(o.total)} pagos`;
+  $('cDue').classList.toggle('hidden', done);
+  $('cDue').textContent = `${money(Dot.pending(o))} ainda pendente`;
+}
+function renderReceipt() {
+  const p = mine[mine.length - 1];
+  if (!p) return;
+  const d = new Date(p.at);
+  const m = demo.merchant || {};
+  $('rAmount').textContent = money(p.amount);
+  $('rDate').textContent = d.toLocaleDateString(demo.locale);
+  $('rTime').textContent = d.toLocaleTimeString(demo.locale);
+  $('rMerchant').textContent = m.name || demo.venue || '';
+  $('rCnpj').textContent = m.cnpj ? 'CNPJ: ' + m.cnpj : '';
+  $('rMethod').textContent = p.method + (p.card ? ` · ${p.card}` : '');
+  $('rCode').textContent = p.code || p.ref;
+  $('rTable').textContent = `Mesa ${p.table} · Pedido ${p.order}`;
+}
+
+// ---------- Fluxo ----------
+function none(t) { $('noneText').textContent = t; show('vNone'); }
+function route(o) {
+  if (!orderId) return none('Escaneie o QR do Dot para pagar.');
+  if (mine.length) { if (view !== 'vReceipt') { renderConfirmed(); show('vConfirmed'); } return; }
+  if (!o || o.id !== orderId) return none('Peça ao garçom para mostrar o código de novo no Dot.');
+  if (o.status === 'cancelled') return none('O garçom cancelou esta conta.');
+  if (o.status === 'paid') return none('Esta conta já está paga. Obrigado!');
+  if (Dot.shares(o)) { renderLobby(o); show('vLobby'); }
+  else { renderBill(o); show('vBill'); }
+}
+function onOrder(o) {
+  if (o === undefined) return;
+  if (o && o.id === orderId) { snapshot = o; $('pTable').textContent = 'Mesa ' + o.table; }
+  if (view === 'vProcessing') return;
+  if (view in CHECKOUT) {
+    // A conta mudou durante o pagamento: só sai se já não estiver aberta
+    if (o && o.id === orderId && o.status === 'open') return;
+    return route(o);
+  }
+  if (view === 'vConfirmed') return renderConfirmed();
+  if (view === 'vReceipt') return;
+  route(o);
+}
+bus.on('order', onOrder);
+bus.on('guests', () => { if (view === 'vLobby' && snapshot) renderLobby(snapshot); });
+setInterval(() => { if (view === 'vLobby' && snapshot) renderLobby(snapshot); }, 5000);
+bus.on('error', (m) => Dot.toast(m, 'bad'));
+if (!orderId) onOrder(null);
+
+// ---------- Dividir ----------
+let splitN = 2;
+function renderSheet() {
+  const o = bus.order;
+  $('sN').textContent = splitN;
+  $('sEach').textContent = o ? `${money(Math.ceil(Dot.pending(o) / splitN))} por pessoa` : '';
+  $('sMinus').disabled = splitN <= demo.split.min;
+  $('sPlus').disabled = splitN >= demo.split.max;
+}
+function openSheet() {
+  const o = bus.order;
+  if (!o) return;
+  splitN = Dot.shares(o) || Math.max(demo.split.min, Math.min(demo.split.max, o.people > 1 ? o.people : 2));
+  renderSheet();
+  $('splitSheet').classList.remove('hidden');
+}
+const closeSheet = () => $('splitSheet').classList.add('hidden');
+$('bSplit').onclick = openSheet;
+$('bResplit').onclick = openSheet;
+$('bSplitClose').onclick = closeSheet;
+$('splitSheet').onclick = (e) => { if (e.target.id === 'splitSheet') closeSheet(); };
+$('sMinus').onclick = () => { splitN = Math.max(demo.split.min, splitN - 1); renderSheet(); };
+$('sPlus').onclick = () => { splitN = Math.min(demo.split.max, splitN + 1); renderSheet(); };
+$('bSplitOk').onclick = () => {
+  const o = bus.order;
+  if (!o || o.id !== orderId || o.status !== 'open') { closeSheet(); return route(o); }
+  // Outra pessoa já pagou uma parte: a divisão fica como está
+  if (Dot.sharesPaid(o) > 0) { closeSheet(); return route(o); }
+  const next = { ...o, split: { shares: splitN, at: Date.now() }, updated: Date.now() };
+  if (bus.setOrder(next) && bus.cmd(Dot.progressCmd(next))) {
+    closeSheet();
+    Dot.toast(`Conta dividida em ${splitN}`, 'ok');
+    route(next);
+  }
+};
+
+// ---------- Checkout ----------
+let intent = null;  // { amount, share }
+let back = 'vBill';
+function startCheckout(amount, share) {
+  intent = { amount, share };
+  back = view;
+  $('coShop').textContent = 'Sua compra em ' + (demo.venue || '');
+  $('coAmount').textContent = money(amount);
+  show('vMethod');
+}
+$('bPayAll').onclick = () => { const o = bus.order; if (o) startCheckout(Dot.pending(o), false); };
+$('bPayShare').onclick = () => { const o = bus.order; if (o) startCheckout(Dot.shareAmount(o), true); };
+$('bPayRest').onclick = () => { const o = bus.order; if (o) startCheckout(Dot.pending(o), false); };
+document.querySelectorAll('.back').forEach((b) => b.onclick = () => route(bus.order));
+document.querySelectorAll('.change').forEach((b) => b.onclick = () => show('vMethod'));
+
+// Pix "copia e cola" (formato BR Code; chave de demonstração inexistente)
 function tlv(id, v) { return id + String(v.length).padStart(2, '0') + v; }
 function crc16(s) {
   let c = 0xffff;
@@ -104,79 +449,94 @@ function crc16(s) {
   }
   return c.toString(16).toUpperCase().padStart(4, '0');
 }
-function pixCode(o) {
+function pixCode(amount) {
   const ascii = (s) => s.normalize('NFD').replace(/[^\x20-\x7e]/g, '').toUpperCase();
   const p = tlv('00', '01') +
     tlv('26', tlv('00', 'br.gov.bcb.pix') + tlv('01', 'demo@getnet-dot.invalid')) +
-    tlv('52', '0000') + tlv('53', '986') + tlv('54', (Dot.pending(o) / 100).toFixed(2)) +
+    tlv('52', '0000') + tlv('53', '986') + tlv('54', (amount / 100).toFixed(2)) +
     tlv('58', 'BR') + tlv('59', ascii(demo.venue || 'GETNET DOT').slice(0, 25)) +
-    tlv('60', 'SAO PAULO') + tlv('62', tlv('05', 'DOT' + o.id)) + '6304';
+    tlv('60', 'SAO PAULO') + tlv('62', tlv('05', 'DOT' + orderId)) + '6304';
   return p + crc16(p);
 }
-
-// ---------- Conta ----------
-function render(o) {
-  $('pTable').textContent = 'Mesa ' + o.table;
-  $('venue').textContent = demo.venue || '';
-  $('amount').textContent = money(Dot.pending(o));
-  $('concept').textContent = o.concept || '';
-  $('paidInfo').textContent = o.paid ? `Já pago ${money(o.paid)} de ${money(o.total)}` : '';
+let timer = null, expiresAt = 0;
+function stopTimer() { clearInterval(timer); timer = null; }
+function tick() {
+  const s = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+  $('pixExpire').innerHTML = s ? `Expira em: <b class="num">${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}</b>` : '<b>Código expirado.</b> Gere um novo código.';
+  $('bCopy').textContent = s ? 'Copiar código Pix' : 'Gerar novo código';
+  $('bPixPaid').disabled = !s;
 }
-function onOrder(o) {
-  if (lastPayment || view === 'vProcessing') return;
-  if (o === undefined) return;
-  const none = (t) => { $('noneText').textContent = t; show('vNone'); };
-  if (!orderId) return none('Escaneie o QR do Dot para pagar.');
-  if (!o || o.id !== orderId) return none('Peça ao garçom para mostrar o código de novo no Dot.');
-  if (o.status === 'cancelled') return none('O garçom cancelou esta conta.');
-  if (o.status === 'paid') { $('pTable').textContent = 'Mesa ' + o.table; return none('Esta conta já está paga. Obrigado!'); }
-  render(o);
-  if (view === 'vPix') return;  // o QR do Pix continua na tela
-  show('vOpen');
-}
-bus.on('order', onOrder);
-bus.on('error', (m) => Dot.toast(m, 'bad'));
-if (!orderId) onOrder(null);
-
-// ---------- Pagamento ----------
-$('bPix').onclick = () => {
-  const o = bus.order;
-  if (!o) return;
-  const code = pixCode(o);
-  $('pixAmount').textContent = money(Dot.pending(o));
-  $('pixCode').textContent = code;
+function newPix() {
+  const code = pixCode(intent.amount);
+  $('pixQr').dataset.code = code;
   if (window.qrcode) {
     const q = qrcode(0, 'M');
     q.addData(code);
     q.make();
-    $('pixQr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    $('pixQr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
   }
+  expiresAt = Date.now() + 3 * 60 * 1000;
+  stopTimer();
+  timer = setInterval(tick, 1000);
+  tick();
+}
+$('mPix').onclick = () => {
+  $('pixAmount').textContent = money(intent.amount);
   show('vPix');
+  newPix();
 };
-$('bBack').onclick = () => show('vOpen');
 $('bCopy').onclick = async () => {
-  try { await navigator.clipboard.writeText($('pixCode').textContent); Dot.toast('Código copiado', 'ok'); }
+  if (Date.now() >= expiresAt) return newPix();
+  try { await navigator.clipboard.writeText($('pixQr').dataset.code); Dot.toast('Código Pix copiado', 'ok'); }
   catch (e) { Dot.toast('Não foi possível copiar', 'bad'); }
 };
-$('bPaid').onclick = () => {
+$('bPixPaid').onclick = () => pay('Pix');
+
+const card = demo.demoCard || { brand: 'Visa', last4: '4242', holder: 'CLIENTE DEMO', exp: '12/29' };
+$('mCard').onclick = () => {
+  $('ccBrand').textContent = card.brand.toUpperCase();
+  $('ccNum').textContent = '•••• •••• •••• ' + card.last4;
+  $('ccHolder').textContent = card.holder;
+  $('ccExp').textContent = card.exp;
+  $('ccAmount').textContent = money(intent.amount);
+  $('bCardPay').textContent = 'Pagar ' + money(intent.amount);
+  show('vCard');
+};
+$('bCardPay').onclick = () => pay('Cartão de crédito', `${card.brand} •••• ${card.last4}`);
+
+function pay(method, cardLabel) {
   show('vProcessing');
   setTimeout(() => {
     // Aplica sobre a conta mais recente
     const o = bus.order;
-    if (!o || o.id !== orderId || o.status !== 'open') { view = 'vLoading'; onOrder(o); return; }
-    const [next, p] = Dot.addPayment(o, Dot.pending(o), demo.payMethod || 'Pix', 'Cliente');
+    if (!o || o.id !== orderId || o.status !== 'open') { view = 'vLoading'; return route(o); }
+    const extra = { share: intent.share && !!Dot.shares(o) };
+    if (cardLabel) extra.card = cardLabel;
+    const [next, p] = Dot.addPayment(o, intent.amount, method, 'Cliente', extra);
     if (bus.setOrder(next) && bus.cmd(Dot.progressCmd(next))) {
-      lastPayment = p;
-      $('okAmount').textContent = money(p.amount);
-      $('okMethod').textContent = p.method;
-      $('okRef').textContent = p.ref;
-      $('okTable').textContent = next.table;
-      show('vDone');
+      snapshot = next;
+      mine.push({ ...p, order: next.id, table: next.table });
+      saveMine();
+      renderConfirmed();
+      show('vConfirmed');
       Dot.vibrate(80);
     } else {
-      show('vOpen');
+      show('vMethod');
     }
-  }, 1800);
+  }, 2200);
+}
+
+// ---------- Recibo ----------
+$('bReceipt').onclick = () => { renderReceipt(); show('vReceipt'); };
+$('bReceiptBack').onclick = () => { renderConfirmed(); show('vConfirmed'); };
+$('bShare').onclick = async () => {
+  const p = mine[mine.length - 1];
+  if (!p) return;
+  const text = `Recibo ${demo.venue || ''}: ${money(p.amount)} · ${p.method} · Código ${p.code || p.ref}`;
+  try {
+    if (navigator.share) await navigator.share({ title: 'Recibo de pagamento', text });
+    else { await navigator.clipboard.writeText(text); Dot.toast('Recibo copiado', 'ok'); }
+  } catch (e) { /* cancelado */ }
 };
 </script>
 </body></html>

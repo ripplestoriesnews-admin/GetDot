@@ -61,6 +61,9 @@ constexpr uint32_t BTN_DEBOUNCE_MS    = 50;
 constexpr uint32_t BTN_LONG_MS        = 1500;
 constexpr uint32_t BTN_BOOT_IGNORE_MS = 1500;  // ignora botones al arrancar
 
+// Cuenta dividida: casillas como mucho (las que caben en la columna izquierda)
+constexpr uint8_t MAX_SHARES = 10;
+
 // ---- Tiempos ----
 constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 15000;
 constexpr uint32_t OFFLINE_GRACE_MS        = 8000;   // cortes breves no cambian la pantalla
