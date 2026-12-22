@@ -36,6 +36,10 @@ constexpr uint8_t MAX_PARTIALS    = 5;
 // Usa GPIO0 (SCL) y GPIO2 (SDA): son D3 y D4, los de KEY1 y KEY2, que dejan de
 // ser botones mientras el NFC este activo. Sin el chip conectado no pasa nada.
 constexpr bool    NFC_ENABLED = true;
+// iPhone: solo lee la etiqueta sin app (en segundo plano) si la cabecera del chip
+// (CC, byte 3) NO anuncia lectura de varios bloques (bit 0). Al arrancar se quita
+// ese bit si esta puesto. false = dejar el CC como venga.
+constexpr bool    NFC_IOS_COMPAT = true;
 constexpr uint8_t PIN_NFC_SCL = 0;  // D3
 constexpr uint8_t PIN_NFC_SDA = 2;  // D4
 
@@ -67,7 +71,8 @@ constexpr uint8_t MAX_SHARES = 10;
 // ---- Tiempos ----
 constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 15000;
 constexpr uint32_t OFFLINE_GRACE_MS        = 8000;   // cortes breves no cambian la pantalla
-constexpr uint32_t PAID_SCREEN_MS          = 10000;  // PAID -> IDLE
+constexpr uint32_t PAID_SCREEN_MS          = 10000;  // PAID -> FEEDBACK (o IDLE)
+constexpr uint32_t FEEDBACK_SCREEN_MS      = 5UL * 60 * 1000;  // QR de valoracion -> IDLE
 constexpr uint32_t WAITER_SCREEN_MS        = 8000;   // WAITER -> estado anterior
 constexpr uint32_t WAITER_CALL_MAX_MS      = 10UL * 60 * 1000;  // llamada sin atender caduca
 constexpr uint32_t MENU_SCREEN_MS          = 15UL * 60 * 1000;  // MENU -> IDLE

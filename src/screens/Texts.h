@@ -41,6 +41,12 @@ constexpr const char* QR_TOO_LONG_2 = "longo";
 constexpr const char* PAID_TITLE = "Pagamento aprovado";
 constexpr const char* PAID_THANKS = "Obrigado pela visita!";
 
+// FEEDBACK (tras el pago)
+constexpr const char* FEEDBACK_LINE1 = "Avalie e ganhe";
+constexpr const char* FEEDBACK_BIG = "10%";
+constexpr const char* FEEDBACK_LINE2 = "de desconto na";
+constexpr const char* FEEDBACK_LINE3 = "pr\xC3\xB3xima visita";
+
 // WAITER
 constexpr const char* WAITER_TITLE = "Gar\xC3\xA7om chamado";
 constexpr const char* WAITER_LINE = "J\xC3\xA1 vamos atend\xC3\xAA-lo";

@@ -18,6 +18,7 @@ void split(const Model& m);  // CHARGE/PARTIAL con la cuenta dividida
 void paid(const Model& m);
 void waiter(const Model& m);
 void offline(const Model& m);
+void feedback(const Model& m);  // QR de valoracion tras el pago
 // Aviso de actualizacion por WiFi (se dibuja fuera de la maquina de estados)
 void updating();
 

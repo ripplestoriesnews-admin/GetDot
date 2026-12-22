@@ -231,6 +231,9 @@
     (/^https?:$/.test(location.protocol) && !/^(localhost|127\.|\[::1\]$|0\.0\.0\.0$)/.test(location.hostname));
 
   const payUrl = (o) => pageUrl('p.html', { o: o.id, d: dotId });
+  // QR de valoracion que el Dot muestra tras el pago: abre directo la pantalla de avaliacao e cupom.
+  // f= en vez de o= (mismo largo que el de pago: el QR sale igual de grande en el Dot)
+  const feedbackUrl = (o) => pageUrl('p.html', { f: o.id, d: dotId });
 
   // ---------- Mensajes al Dot ----------
   // Reparte el concepto en dos lineas para la pantalla del Dot (que recorta si no cabe)
@@ -256,7 +259,7 @@
     return { type, qr: menuUrl(), title: t.menuTitle, detail: t.menuLines };
   }
   function progressCmd(o) {
-    if (o.status === 'paid') return { type: 'payment_done', order: o.id, amount: o.total };
+    if (o.status === 'paid') return { type: 'payment_done', order: o.id, amount: o.total, feedback: feedbackUrl(o) };
     return {
       type: 'payment_update', order: o.id, total: o.total,
       paid: o.paid, pending: pending(o), qr: payUrl(o),
@@ -267,6 +270,6 @@
   window.Dot = {
     cfg, demo, dotId, topics, connect,
     money, newId, time, beep, vibrate, toast,
-    newOrder, pending, perPerson, addPayment, shares, sharesPaid, shareAmount, payUrl, menuUrl, reachable, chargeCmd, progressCmd, menuCmd,
+    newOrder, pending, perPerson, addPayment, shares, sharesPaid, shareAmount, payUrl, feedbackUrl, menuUrl, reachable, chargeCmd, progressCmd, menuCmd,
   };
 })();

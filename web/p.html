@@ -287,7 +287,10 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const { money, demo } = Dot;
-const orderId = new URLSearchParams(location.search).get('o');
+const qs = new URLSearchParams(location.search);
+// f=: chegou pelo QR de avaliação do Dot (depois do pagamento)
+const fbMode = qs.has('f');
+const orderId = qs.get('o') || qs.get('f');
 const bus = Dot.connect('pagamento');
 if (orderId) bus.join(orderId);
 
@@ -400,6 +403,7 @@ function renderReceipt() {
 function none(t) { $('noneText').textContent = t; show('vNone'); }
 function route(o) {
   if (!orderId) return none('Escaneie o QR do Dot para pagar.');
+  if (fbMode) { if (view !== 'vThanks') { renderThanks(); show('vThanks'); } return; }
   if (mine.length) { if (view !== 'vReceipt' && view !== 'vThanks') { renderConfirmed(); show('vConfirmed'); } return; }
   if (!o || o.id !== orderId) return none('Peça ao garçom para mostrar o código de novo no Dot.');
   if (o.status === 'cancelled') return none('O garçom cancelou esta conta.');
@@ -592,6 +596,7 @@ function renderThanks() {
   $('rateMore').classList.toggle('hidden', !n || !!fb.sent);
   $('fbText').placeholder = n >= 4 ? 'O que você mais gostou? (opcional)' : 'O que podemos melhorar? (opcional)';
   $('rateDone').classList.toggle('hidden', !fb.sent);
+  $('bDone').classList.toggle('hidden', !mine.length);  // sem pagamento próprio não há para onde voltar
   $('coupon').classList.toggle('hidden', !fb.coupon);
   $('bOffer').classList.toggle('hidden', !!fb.coupon);
   if (fb.coupon) {
@@ -603,6 +608,7 @@ $('bContinue').onclick = () => { renderThanks(); show('vThanks'); };
 $('bSendFb').onclick = () => {
   if (!stars) return;
   const o = snapshot || {};
+  if (!o.table && bus.status) o.table = bus.status.table;
   const comment = $('fbText').value.trim();
   // O TPV recebe a avaliação na hora
   bus.evt({ type: 'feedback', table: o.table, order: orderId, stars, comment, at: Date.now() });

@@ -53,6 +53,7 @@ bool parse(const char* json, size_t len, Command& out, String& error) {
   out.footer = str(doc["footer"]);
   out.qrTitle = str(doc["qr_title"]);
   out.source = str(doc["source"]);
+  out.feedback = str(doc["feedback"]);
   JsonArrayConst detail = doc["detail"];
   for (size_t i = 0; i < 2 && i < detail.size(); i++) out.detail[i] = str(detail[i]);
   out.total = cents(doc["total"]);

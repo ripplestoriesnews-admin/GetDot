@@ -5,7 +5,7 @@
 
 #include "protocol/Protocol.h"
 
-enum class State : uint8_t { Idle, Menu, Charge, Partial, Paid, Waiter, Offline };
+enum class State : uint8_t { Idle, Menu, Charge, Partial, Paid, Waiter, Offline, Feedback };
 
 const char* stateName(State s);
 
@@ -36,6 +36,7 @@ struct Model {
   Order order;
   bool hasOrder = false;
   int32_t paidAmount = 0;    // importe mostrado en PAID
+  String feedbackUrl;        // FEEDBACK: QR de valoracion tras el pago (lo manda la web)
   bool waiterAcked = false;  // WAITER: el camarero ha confirmado
   bool billRequested = false;  // WAITER: se ha pedido la cuenta (no solo llamar)
   bool callActive = false;     // llamada al camarero sin atender (dura mas que la pantalla)

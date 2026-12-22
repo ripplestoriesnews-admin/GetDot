@@ -214,6 +214,17 @@ void waiter(const Model& m) {
   }
 }
 
+void feedback(const Model& m) {
+  Layout l = layout();
+  header(l, m);
+  gfx::text(Font::Body, l.M, 44, txt::FEEDBACK_LINE1);
+  gfx::text(Font::Huge, l.M, 92, txt::FEEDBACK_BIG);
+  gfx::text(Font::Body, l.M, 118, txt::FEEDBACK_LINE2);
+  gfx::text(Font::Body, l.M, 138, txt::FEEDBACK_LINE3);
+  int16_t top = l.headerY + 6;
+  gfx::qr(l.qrX, top, l.qrCol, l.H - top - 6, m.feedbackUrl);
+}
+
 void offline(const Model& m) {
   Layout l = layout();
   int16_t s = 3;
@@ -262,6 +273,7 @@ void render(const Model& m, bool netOnly) {
     case State::Paid:    paid(m); break;
     case State::Waiter:  waiter(m); break;
     case State::Offline: offline(m); break;
+    case State::Feedback: feedback(m); break;
   }
   gfx::flush(usePartial);
   drawnOnce = true;

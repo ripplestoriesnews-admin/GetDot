@@ -11,6 +11,7 @@ const char* stateName(State s) {
     case State::Paid:    return "PAID";
     case State::Waiter:  return "WAITER";
     case State::Offline: return "OFFLINE";
+    case State::Feedback: return "FEEDBACK";
   }
   return "?";
 }
@@ -79,6 +80,7 @@ bool StateMachine::apply(const proto::Command& c, String& error) {
       }
       m_.order = o;
       m_.hasOrder = true;
+      m_.feedbackUrl = String();
       go(State::Charge);
       return true;
     }
@@ -95,6 +97,7 @@ bool StateMachine::apply(const proto::Command& c, String& error) {
       if (c.sharesPaid >= 0) o.sharesPaid = (uint8_t)min<int32_t>(c.sharesPaid, o.shares);
       m_.hasOrder = true;
       if (o.pending <= 0) {
+        if (c.feedback.length()) m_.feedbackUrl = c.feedback;
         m_.paidAmount = o.total;
         clearOrder();
         go(State::Paid);
@@ -110,6 +113,7 @@ bool StateMachine::apply(const proto::Command& c, String& error) {
 
     case CmdType::PaymentDone:
       m_.paidAmount = c.amount >= 0 ? c.amount : (m_.hasOrder ? m_.order.total : 0);
+      m_.feedbackUrl = c.feedback;
       clearOrder();
       go(State::Paid);
       return true;
@@ -130,6 +134,7 @@ bool StateMachine::apply(const proto::Command& c, String& error) {
 
     case CmdType::Reset:
       setCall(false);
+      m_.feedbackUrl = String();
       clearOrder();
       go(State::Idle);
       return true;
@@ -147,7 +152,7 @@ bool StateMachine::apply(const proto::Command& c, String& error) {
 }
 
 StateMachine::ButtonAction StateMachine::mainButton() {
-  if (m_.state == State::Idle) {
+  if (m_.state == State::Idle || m_.state == State::Feedback) {
     go(State::Menu);
     return ButtonAction::MenuShown;
   }
@@ -214,6 +219,10 @@ void StateMachine::tick() {
   uint32_t now = millis();
   uint32_t in = now - enteredAt_;
   if (m_.state == State::Paid && in >= cfg::PAID_SCREEN_MS) {
+    // Con enlace de valoracion, el QR de "avalie e ganhe" antes del reposo
+    go(m_.feedbackUrl.length() ? State::Feedback : State::Idle);
+  } else if (m_.state == State::Feedback && in >= cfg::FEEDBACK_SCREEN_MS) {
+    m_.feedbackUrl = String();
     go(State::Idle);
   } else if (m_.state == State::Menu && in >= cfg::MENU_SCREEN_MS) {
     go(State::Idle);

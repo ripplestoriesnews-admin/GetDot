@@ -10,7 +10,8 @@
 // Cuenta dividida a partes iguales (opcional en show_charge y payment_update):
 //   "shares":4,"shares_paid":2   -> el Dot dibuja una fila de 4 casillas, 2 llenas
 //   "shares":0                   -> sin dividir
-//   {"type":"payment_done","order":"A7F2","amount":2965}
+//   {"type":"payment_done","order":"A7F2","amount":2965,"feedback":"https://.../p.html?f=A7F2"}
+//      feedback (opcional): tras PAID el Dot muestra ese QR de valoracion (FEEDBACK)
 //   {"type":"reset","table":"12"}            (table opcional)
 //   {"type":"show_menu","qr":"https://.../menu.html","title":"Cardapio",
 //    "detail":["Aponte a camera","para ver o cardapio"]}   (todo opcional)
@@ -56,7 +57,7 @@ constexpr int32_t NONE = -1;
 
 struct Command {
   CmdType type = CmdType::Unknown;
-  String order, table, title, qr, footer, qrTitle, source;
+  String order, table, title, qr, footer, qrTitle, source, feedback;
   String detail[2];
   int32_t total = NONE, paid = NONE, pending = NONE, amount = NONE;
   int32_t shares = NONE, sharesPaid = NONE;

@@ -75,7 +75,8 @@ void publishStatus() {
 // Efecto de la tira de LEDs segun el estado
 leds::Mode ledModeFor(State s) {
   switch (s) {
-    case State::Menu:    return leds::Mode::WhitePulse;
+    case State::Menu:
+    case State::Feedback: return leds::Mode::WhitePulse;
     case State::Waiter:  return leds::Mode::BluePulse;
     case State::Charge:
     case State::Partial: return leds::Mode::GreenPulse;
@@ -85,7 +86,7 @@ leds::Mode ledModeFor(State s) {
 }
 
 // El NFC solo transmite mientras la pantalla muestra un QR, y lleva ese mismo enlace:
-// la carta o la pagina de pago. En el resto de estados el chip queda vacio.
+// la carta, la pagina de pago o la valoracion. En el resto de estados el chip queda vacio.
 String wantedNfcUrl() {
   const Model& m = sm.model();
   switch (m.state) {
@@ -94,6 +95,8 @@ String wantedNfcUrl() {
     case State::Charge:
     case State::Partial:
       return m.order.qr;
+    case State::Feedback:
+      return m.feedbackUrl;
     default:
       return String();
   }

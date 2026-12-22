@@ -123,10 +123,22 @@ bool begin() {
     ccLen_ = 8;
   } else {
     // Sin CC: E1 = tag tipo 5 de 4 bytes, 40 = version 1.0 con lectura/escritura libre,
-    // FF = 255 x 8 = 2040 bytes de NDEF, 01 = lectura de varios bloques
-    const uint8_t def[4] = {0xE1, 0x40, 0xFF, 0x01};
+    // FF = 255 x 8 = 2040 bytes de NDEF, 00 = sin lectura de varios bloques (iPhone)
+    const uint8_t def[4] = {0xE1, 0x40, 0xFF, 0x00};
     ccLen_ = 4;
-    Serial.printf("[nfc] el chip no tenia CC: lo escribo (%s)\n", writeMem(0, def, 4) ? "ok" : "ERROR");
+    bool ok = writeMem(0, def, 4);
+    if (ok) memcpy(cc, def, 4);
+    Serial.printf("[nfc] el chip no tenia CC: lo escribo (%s)\n", ok ? "ok" : "ERROR");
+  }
+  // El iPhone ignora en segundo plano las etiquetas que anuncian lectura de
+  // varios bloques (CC byte 3, bit 0): se quita ese bit y se deja el resto igual.
+  if (cfg::NFC_IOS_COMPAT && (cc[0] == 0xE1 || cc[0] == 0xE2) && (cc[3] & 0x01)) {
+    uint8_t b3 = cc[3] & ~0x01;
+    bool ok = writeMem(3, &b3, 1);
+    uint8_t back = 0;
+    ok = ok && readMem(USER, 3, &back, 1) && back == b3;
+    Serial.printf("[nfc] CC byte 3: %02X -> %02X para el iPhone (%s)\n", cc[3], b3, ok ? "ok" : "ERROR");
+    if (ok) cc[3] = b3;
   }
 
   // Registros de radio (solo lectura): RF_MNGT estatico y dinamico (bit0 = radio

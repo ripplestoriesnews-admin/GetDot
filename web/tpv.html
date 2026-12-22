@@ -213,11 +213,12 @@ bus.on('evt', (e) => {
     Dot.toast(`Mesa ${e.table} cancelou a chamada`);
   } else if (e.type === 'feedback') {
     const st = '★'.repeat(e.stars) + '☆'.repeat(5 - e.stars);
-    Dot.toast(`Mesa ${e.table} avaliou ${st}`, 'ok');
+    const who = e.table ? `Mesa ${e.table}` : `Pedido ${e.order}`;
+    Dot.toast(`${who} avaliou ${st}`, 'ok');
     const li = document.createElement('li');
     li.className = 'new';
     li.innerHTML = '<div><span></span><small></small></div><b style="color:#f5a623;white-space:nowrap"></b>';
-    li.querySelector('span').textContent = `Mesa ${e.table} · Pedido ${e.order}`;
+    li.querySelector('span').textContent = e.table ? `Mesa ${e.table} · Pedido ${e.order}` : `Pedido ${e.order}`;
     li.querySelector('small').textContent = `${Dot.time(e.at || Date.now())}${e.comment ? ' · “' + e.comment + '”' : ''}`;
     li.querySelector('b').textContent = st;
     $('reviewList').prepend(li);
