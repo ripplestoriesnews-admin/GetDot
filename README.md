@@ -42,6 +42,12 @@ src/
 legacy/           firmware anterior (envio de imagenes), solo como referencia
 ```
 
+## Fuentes corporativas
+Las fuentes Santander no estan en el repositorio (licencia). Sin ellas el firmware
+compila igual y usa Helvetica. Para usarlas, con los `.otf` en `assets_src/fonts/`:
+genera `src/assets/fonts/` con `tools/fontconv.py`. La web las lleva en `web/fonts/`
+(tambien fuera de git) y se publica con `vercel --prod` desde `web/`.
+
 ## Conexiones
 Pantalla: VCC=3V3, GND=GND, DIN=D7, CLK=D5, CS=D1, DC=D6, RST=D0, BUSY=D2
 Botones: KEY1(pin29)->D3, KEY2(pin31)->D4, KEY3(pin33)->SD3, KEY4(pin35)->RX

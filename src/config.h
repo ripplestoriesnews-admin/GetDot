@@ -22,8 +22,8 @@ constexpr uint8_t PIN_EPD_RST  = 16;  // D0
 constexpr uint8_t PIN_EPD_BUSY = 4;   // D2
 constexpr uint8_t EPD_ROTATION = 3;   // horizontal 264 x 176, girada 180 grados (1 = sin girar)
 
-// Fuentes Santander (src/assets/fonts, generadas con tools/fontconv.py).
-// false = todo con Helvetica U8g2.
+// Fuentes Santander (src/assets/fonts, generadas con tools/fontconv.py; fuera de git).
+// false = todo con Helvetica U8g2. Si faltan los archivos, tambien Helvetica.
 constexpr bool CORPORATE_FONTS = true;
 
 // Refresco parcial (~0,5 s, sin parpadeo) para los cambios durante el cobro.

@@ -11,3 +11,10 @@ web/js/config.js
 # Fuentes corporativas en formato web: se publican en Vercel desde el PC
 # (vercel --prod en web/), pero no se suben al repositorio publico
 web/fonts/
+# Fuentes Santander convertidas para el firmware y sus muestras: se generan en
+# local con tools/fontconv.py y no se suben al repositorio publico
+src/assets/fonts/
+assets_src/muestras/muestra_Santander*
+# Caches de Python
+__pycache__/
+*.pyc

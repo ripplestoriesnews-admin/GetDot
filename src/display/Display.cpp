@@ -8,13 +8,23 @@
 #include <U8g2_for_Adafruit_GFX.h>
 #include <qrcode.h>
 
+#include "config.h"
+
+// Las fuentes corporativas (src/assets/fonts) no estan en el repositorio publico:
+// se generan en local con tools/fontconv.py. Sin ellas, todo sale en Helvetica.
+#if __has_include("assets/fonts/SanHead_Bold_12.h")
+#define DOT_CORPORATE_FONTS 1
 #include "assets/fonts/SanHead_Bold_12.h"
 #include "assets/fonts/SanHead_Bold_14.h"
 #include "assets/fonts/SanHead_Bold_19.h"
 #include "assets/fonts/SanHead_Bold_25.h"
 #include "assets/fonts/SanMicro_Bold_11.h"
 #include "assets/fonts/SanMicro_Reg_11.h"
-#include "config.h"
+#define CORP(font, cap) &font, cap
+#else
+#define DOT_CORPORATE_FONTS 0
+#define CORP(font, cap) nullptr, 0
+#endif
 
 namespace gfx {
 
@@ -42,18 +52,18 @@ FontDef fontDef(Font f) {
   switch (f) {
     case Font::Small:     return {u8g2_font_helvR08_tf, nullptr, 0};
     case Font::SmallBold: return {u8g2_font_helvB08_tf, nullptr, 0};
-    case Font::Body:      return {u8g2_font_helvR10_tf, &SanMicro_Reg_11, SANMICRO_REG_11_CAP};
-    case Font::BodyBold:  return {u8g2_font_helvB10_tf, &SanMicro_Bold_11, SANMICRO_BOLD_11_CAP};
-    case Font::H3:        return {u8g2_font_helvB12_tf, &SanHead_Bold_12, SANHEAD_BOLD_12_CAP};
-    case Font::H2:        return {u8g2_font_helvB14_tf, &SanHead_Bold_14, SANHEAD_BOLD_14_CAP};
-    case Font::H1:        return {u8g2_font_helvB18_tf, &SanHead_Bold_19, SANHEAD_BOLD_19_CAP};
-    case Font::Huge:      return {u8g2_font_helvB24_tf, &SanHead_Bold_25, SANHEAD_BOLD_25_CAP};
+    case Font::Body:      return {u8g2_font_helvR10_tf, CORP(SanMicro_Reg_11, SANMICRO_REG_11_CAP)};
+    case Font::BodyBold:  return {u8g2_font_helvB10_tf, CORP(SanMicro_Bold_11, SANMICRO_BOLD_11_CAP)};
+    case Font::H3:        return {u8g2_font_helvB12_tf, CORP(SanHead_Bold_12, SANHEAD_BOLD_12_CAP)};
+    case Font::H2:        return {u8g2_font_helvB14_tf, CORP(SanHead_Bold_14, SANHEAD_BOLD_14_CAP)};
+    case Font::H1:        return {u8g2_font_helvB18_tf, CORP(SanHead_Bold_19, SANHEAD_BOLD_19_CAP)};
+    case Font::Huge:      return {u8g2_font_helvB24_tf, CORP(SanHead_Bold_25, SANHEAD_BOLD_25_CAP)};
   }
   return {u8g2_font_helvR10_tf, nullptr, 0};
 }
 
 const GFXfont* corporate(Font f) {
-  return cfg::CORPORATE_FONTS ? fontDef(f).gfx : nullptr;
+  return cfg::CORPORATE_FONTS && DOT_CORPORATE_FONTS ? fontDef(f).gfx : nullptr;
 }
 
 const uint8_t* fontData(Font f) { return fontDef(f).u8; }
