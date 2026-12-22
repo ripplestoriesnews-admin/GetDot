@@ -67,6 +67,12 @@
     <button id="bSend" style="margin-top:14px" disabled>Enviar para o Dot</button>
   </div>
 
+  <!-- Avaliações dos clientes (pós-pagamento) -->
+  <div class="card hidden" id="reviews">
+    <h2>Avaliações</h2>
+    <ul class="payments" id="reviewList" style="margin:0"></ul>
+  </div>
+
   <div class="row">
     <button id="bMenu" class="ghost small">Mostrar cardápio no Dot</button>
     <button id="bIdle" class="ghost small">Dot em repouso</button>
@@ -205,6 +211,17 @@ bus.on('evt', (e) => {
     // O cliente cancelou: tira o aviso dessa mesa
     document.querySelectorAll(`.alert[data-kind="call"][data-table="${CSS.escape(String(e.table))}"]`).forEach((d) => d.remove());
     Dot.toast(`Mesa ${e.table} cancelou a chamada`);
+  } else if (e.type === 'feedback') {
+    const st = '★'.repeat(e.stars) + '☆'.repeat(5 - e.stars);
+    Dot.toast(`Mesa ${e.table} avaliou ${st}`, 'ok');
+    const li = document.createElement('li');
+    li.className = 'new';
+    li.innerHTML = '<div><span></span><small></small></div><b style="color:#f5a623;white-space:nowrap"></b>';
+    li.querySelector('span').textContent = `Mesa ${e.table} · Pedido ${e.order}`;
+    li.querySelector('small').textContent = `${Dot.time(e.at || Date.now())}${e.comment ? ' · “' + e.comment + '”' : ''}`;
+    li.querySelector('b').textContent = st;
+    $('reviewList').prepend(li);
+    $('reviews').classList.remove('hidden');
   } else if (e.type === 'menu_shown') {
     Dot.toast(`Mesa ${e.table} abriu o cardápio no Dot`);
   } else if (e.type === 'error') {

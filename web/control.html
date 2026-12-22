@@ -123,6 +123,9 @@ function payShare() {
   return true;
 }
 $('bShare').onclick = payShare;
+// Intervalo del automatico: 8 s por defecto; se recuerda el ultimo elegido
+$('simEvery').value = localStorage.getItem('simEvery') || '8';
+$('simEvery').onchange = () => localStorage.setItem('simEvery', $('simEvery').value);
 
 // Presencia de los simulados: sim-1..sim-(N-1), siempre los mismos ids
 let simShown = 0;

@@ -91,6 +91,19 @@
   .rc-k { font-size: 13px; color: var(--muted); margin-top: 14px; }
   .rc-v { font-weight: 600; }
   .rc-sep { border-top: 1px dashed #d4d4d8; margin: 14px 0 0; }
+
+  /* Pós-pagamento */
+  .stars { display: flex; justify-content: center; gap: 6px; margin: 10px 0 4px; }
+  .stars button { width: 48px; height: 48px; padding: 0; background: none; color: #c9c9ce; font-size: 40px; line-height: 1; border-radius: 10px; }
+  .stars button.on { color: #f5a623; }
+  .stars button:disabled { opacity: 1; cursor: default; }
+  #cBar { background: var(--teal); }
+  .stars button:active:not(:disabled) { transform: scale(1.15); }
+  textarea.fb { font: inherit; font-size: 16px; min-height: 84px; resize: vertical; margin: 10px 0; }
+  .offer { background: linear-gradient(135deg, #fff1f1, #ffe3e3); border: 1.5px dashed var(--red); }
+  .offer .pct { font-size: 34px; font-weight: 800; color: var(--red); line-height: 1.05; }
+  .coupon { margin-top: 12px; background: #fff; border-radius: 12px; padding: 14px; text-align: center; }
+  .coupon .code { font: 700 22px ui-monospace, Menlo, monospace; letter-spacing: .08em; margin: 4px 0; }
 </style>
 </head><body>
 
@@ -203,7 +216,33 @@
       <div class="due num hidden" id="cDue"></div>
       <button class="link" id="bReceipt" style="color:var(--teal);text-decoration:underline">Ver seu recibo</button>
     </div>
-    <p class="center-text" style="font-weight:600" id="cThanks">Obrigado pela visita!</p>
+    <button id="bContinue" class="hidden">Continuar</button>
+  </div>
+
+  <!-- 06 · Pós-pagamento: avaliação, comentário e cupom -->
+  <div id="vThanks" class="hidden">
+    <h1 class="title" style="margin-top:10px">Obrigado pela visita!</h1>
+    <div class="card center-text" id="rateCard">
+      <div style="font-weight:700;font-size:17px" id="rateTitle">Avalie sua experiência</div>
+      <div class="stars" id="stars"></div>
+      <div id="rateMore" class="hidden">
+        <textarea class="fb" id="fbText" maxlength="280"></textarea>
+        <button id="bSendFb">Enviar avaliação</button>
+      </div>
+      <div id="rateDone" class="hidden muted" style="margin-top:6px">Sua avaliação foi enviada. Muito obrigado!</div>
+    </div>
+    <div class="card offer center-text">
+      <div class="pct">10% de desconto</div>
+      <div style="font-weight:600;font-size:17px;margin-top:2px">na sua próxima visita</div>
+      <button id="bOffer" style="margin-top:14px">Ver oferta</button>
+      <div class="coupon hidden" id="coupon">
+        <div class="muted" style="font-size:13px">Seu cupom</div>
+        <div class="code" id="cpCode"></div>
+        <div class="muted" style="font-size:13px" id="cpValid"></div>
+        <button id="bCopyCp" class="outline small" style="margin-top:10px">Copiar cupom</button>
+      </div>
+    </div>
+    <button id="bDone" class="outline">Concluir</button>
   </div>
 
   <!-- Recibo -->
@@ -253,7 +292,7 @@ const bus = Dot.connect('pagamento');
 if (orderId) bus.join(orderId);
 
 // ---------- Vistas ----------
-const views = ['vLoading', 'vNone', 'vBill', 'vLobby', 'vMethod', 'vPix', 'vCard', 'vProcessing', 'vConfirmed', 'vReceipt'];
+const views = ['vLoading', 'vNone', 'vBill', 'vLobby', 'vMethod', 'vPix', 'vCard', 'vProcessing', 'vConfirmed', 'vThanks', 'vReceipt'];
 const CHECKOUT = { vMethod: 1, vPix: 2, vCard: 2, vProcessing: 3 };
 let view = 'vLoading';
 function show(v) {
@@ -340,6 +379,7 @@ function renderConfirmed() {
   $('cPaid').textContent = `${money(o.paid)} de ${money(o.total)} pagos`;
   $('cDue').classList.toggle('hidden', done);
   $('cDue').textContent = `${money(Dot.pending(o))} ainda pendente`;
+  $('bContinue').classList.toggle('hidden', !done);
 }
 function renderReceipt() {
   const p = mine[mine.length - 1];
@@ -360,7 +400,7 @@ function renderReceipt() {
 function none(t) { $('noneText').textContent = t; show('vNone'); }
 function route(o) {
   if (!orderId) return none('Escaneie o QR do Dot para pagar.');
-  if (mine.length) { if (view !== 'vReceipt') { renderConfirmed(); show('vConfirmed'); } return; }
+  if (mine.length) { if (view !== 'vReceipt' && view !== 'vThanks') { renderConfirmed(); show('vConfirmed'); } return; }
   if (!o || o.id !== orderId) return none('Peça ao garçom para mostrar o código de novo no Dot.');
   if (o.status === 'cancelled') return none('O garçom cancelou esta conta.');
   if (o.status === 'paid') return none('Esta conta já está paga. Obrigado!');
@@ -377,7 +417,7 @@ function onOrder(o) {
     return route(o);
   }
   if (view === 'vConfirmed') return renderConfirmed();
-  if (view === 'vReceipt') return;
+  if (view === 'vReceipt' || view === 'vThanks') return;
   route(o);
 }
 bus.on('order', onOrder);
@@ -529,6 +569,59 @@ function pay(method, cardLabel) {
 // ---------- Recibo ----------
 $('bReceipt').onclick = () => { renderReceipt(); show('vReceipt'); };
 $('bReceiptBack').onclick = () => { renderConfirmed(); show('vConfirmed'); };
+
+// ---------- Pós-pagamento ----------
+// Fica guardado por conta: ao recarregar, a avaliação e o cupom continuam lá
+const FB_KEY = 'dotfb:' + orderId;
+let fb = {};
+try { fb = JSON.parse(localStorage.getItem(FB_KEY) || '{}'); } catch (e) { fb = {}; }
+const saveFb = () => { try { localStorage.setItem(FB_KEY, JSON.stringify(fb)); } catch (e) { /* sem armazenamento */ } };
+const RATE_LABELS = ['', 'Muito ruim', 'Ruim', 'Regular', 'Boa', 'Excelente!'];
+let stars = 0;
+for (let i = 1; i <= 5; i++) {
+  const b = document.createElement('button');
+  b.textContent = '★';
+  b.setAttribute('aria-label', `${i} estrela${i > 1 ? 's' : ''}`);
+  b.onclick = () => { if (!fb.sent) { stars = i; renderThanks(); } };
+  $('stars').appendChild(b);
+}
+function renderThanks() {
+  const n = fb.sent ? fb.stars : stars;
+  [...$('stars').children].forEach((b, i) => { b.classList.toggle('on', i < n); b.disabled = !!fb.sent; });
+  $('rateTitle').textContent = n ? RATE_LABELS[n] : 'Avalie sua experiência';
+  $('rateMore').classList.toggle('hidden', !n || !!fb.sent);
+  $('fbText').placeholder = n >= 4 ? 'O que você mais gostou? (opcional)' : 'O que podemos melhorar? (opcional)';
+  $('rateDone').classList.toggle('hidden', !fb.sent);
+  $('coupon').classList.toggle('hidden', !fb.coupon);
+  $('bOffer').classList.toggle('hidden', !!fb.coupon);
+  if (fb.coupon) {
+    $('cpCode').textContent = fb.coupon.code;
+    $('cpValid').textContent = `Válido até ${new Date(fb.coupon.until).toLocaleDateString(demo.locale)} em ${demo.venue || ''}`;
+  }
+}
+$('bContinue').onclick = () => { renderThanks(); show('vThanks'); };
+$('bSendFb').onclick = () => {
+  if (!stars) return;
+  const o = snapshot || {};
+  const comment = $('fbText').value.trim();
+  // O TPV recebe a avaliação na hora
+  bus.evt({ type: 'feedback', table: o.table, order: orderId, stars, comment, at: Date.now() });
+  fb.sent = true; fb.stars = stars;
+  saveFb();
+  renderThanks();
+  Dot.toast('Avaliação enviada. Obrigado!', 'ok');
+};
+$('bOffer').onclick = () => {
+  const c = () => Math.random().toString(36).slice(2, 6).toUpperCase();
+  fb.coupon = { code: `VOLTE10-${c()}`, until: Date.now() + 30 * 24 * 3600 * 1000 };
+  saveFb();
+  renderThanks();
+};
+$('bCopyCp').onclick = async () => {
+  try { await navigator.clipboard.writeText(fb.coupon.code); Dot.toast('Cupom copiado', 'ok'); }
+  catch (e) { Dot.toast('Não foi possível copiar', 'bad'); }
+};
+$('bDone').onclick = () => { renderConfirmed(); show('vConfirmed'); };
 $('bShare').onclick = async () => {
   const p = mine[mine.length - 1];
   if (!p) return;
