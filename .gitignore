@@ -8,3 +8,6 @@ web/js/config.js
 .env*
 .vercel
 *.zip
+# Fuentes corporativas en formato web: se publican en Vercel desde el PC
+# (vercel --prod en web/), pero no se suben al repositorio publico
+web/fonts/

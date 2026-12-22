@@ -1,4 +1,11 @@
 /* Estilos comunes de la web app del Dot. Movil primero. */
+
+/* Fuentes corporativas (Santander, las mismas que el Dot): Headline para titulos
+   e importes, Micro Text para el resto. Recortadas a caracteres latinos (fonts/). */
+@font-face { font-family: "Santander Headline"; src: url("../fonts/headline-bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Santander Micro Text"; src: url("../fonts/micro-regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Santander Micro Text"; src: url("../fonts/micro-semibold.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Santander Micro Text"; src: url("../fonts/micro-bold.woff2") format("woff2"); font-weight: 700 800; font-display: swap; }
 :root {
   --red: #ec0000;
   --red-dark: #b80000;
@@ -16,7 +23,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; }
 body {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "Santander Micro Text", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   background: var(--bg); color: var(--ink);
   font-size: 16px; line-height: 1.4;
   min-height: 100vh;
@@ -170,3 +177,9 @@ textarea { font: 13px ui-monospace, Menlo, monospace; }
 
 /* Log */
 .log { font: 12px ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; max-height: 260px; overflow: auto; margin: 0; }
+
+/* Titulos e importes con Santander Headline */
+h1, .amount, .title, .big-title, .paidline, .pct, .alert .title {
+  font-family: "Santander Headline", "Santander Micro Text", system-ui, sans-serif;
+  font-weight: 700;
+}
