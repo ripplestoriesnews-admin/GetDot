@@ -253,4 +253,7 @@ void loop() {
       millis() - lastStatusAt >= cfg::STATUS_EVERY_MS) {
     publishStatus();
   }
+
+  // Reposo: WiFi en light sleep y pausa corta para que la CPU duerma
+  power::idleLoop(sm.model().state == State::Idle);
 }

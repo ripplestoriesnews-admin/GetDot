@@ -71,7 +71,11 @@ constexpr uint32_t BILL_SCREEN_MS          = 60000;  // "Conta solicitada" hasta
 constexpr uint32_t STATUS_EVERY_MS         = 30000;
 
 // ---- Energia ----
-constexpr bool LIGHT_SLEEP = false;  // WiFi light sleep (fase 6)
+// En reposo el WiFi pasa a light sleep (despierta en cada beacon del router) y
+// el bucle hace una pausa corta para que la CPU tambien duerma. Fuera de reposo,
+// WiFi siempre despierto para que los mensajes lleguen sin retraso.
+constexpr bool IDLE_LIGHT_SLEEP = true;
+constexpr uint32_t IDLE_LOOP_PAUSE_MS = 30;  // corta: el boton se sigue leyendo bien
 constexpr bool HAS_BATTERY = false;  // lectura de bateria en A0 (fase 6)
 
 // ---- Pruebas ----
