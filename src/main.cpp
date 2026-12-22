@@ -11,6 +11,7 @@
 
 #include "config.h"
 #include "display/Display.h"
+#include "display/Icons.h"
 #include "input/Buttons.h"
 #include "leds/Leds.h"
 #include "nfc/Nfc.h"
@@ -56,6 +57,7 @@ void publishStatus() {
   s.state = stateName(m.state);
   s.table = m.table;
   s.order = m.hasOrder ? m.order.id : String();
+  s.call = m.callActive;
   s.ip = wifi.ip();
   s.transport = transport.name();
   s.rssi = wifi.connected() ? wifi.rssi() : 0;
@@ -107,14 +109,64 @@ void syncNfc() {
   nfcRetryAt = nfc::setUrl(want) ? 0 : millis() + 2000;
 }
 
+// RSSI suavizado (media movil) para que el icono no baile con cada lectura
+float rssiAvg = 0;
+bool rssiValid = false;
+uint32_t rssiSampleAt = 0;
+int shownLevel = -1;  // nivel de WiFi dibujado en pantalla
+uint8_t levelChanges = 0;
+uint32_t lastRenderAt = 0;
+
+void sampleRssi() {
+  if (!wifi.connected()) {
+    rssiValid = false;
+    return;
+  }
+  int r = wifi.rssi();
+  if (r >= 0) return;  // lectura no valida
+  rssiAvg = rssiValid ? rssiAvg * 0.7f + r * 0.3f : r;
+  rssiValid = true;
+}
+
 void refreshNetInfo() {
   NetInfo n;
-  n.rssi = wifi.connected() ? wifi.rssi() : 0;
+  if (!rssiValid) sampleRssi();
+  n.rssi = rssiValid ? (int)lroundf(rssiAvg) : 0;
   n.battery = power::batteryPercent();
   n.ip = wifi.connected() ? wifi.ip() : String();
   n.ssid = wifi.ssid();
   n.hostname = wifi.hostname();
   sm.setNetInfo(n);
+}
+
+void renderScreen(bool netOnly) {
+  const Model& m = sm.model();
+  screens::render(m, netOnly);  // bloquea ~2 s durante el refresco
+  shownLevel = icons::wifiLevel(m.net.rssi);
+  levelChanges = 0;
+  lastRenderAt = millis();
+}
+
+// Toma muestras del RSSI y redibuja el indicador cuando el nivel cambia de
+// forma estable. Solo en pantallas con cabecera (en reposo no hay icono).
+void updateWifiIndicator() {
+  if (millis() - rssiSampleAt < cfg::WIFI_SAMPLE_MS) return;
+  rssiSampleAt = millis();
+  sampleRssi();
+  if (!rssiValid || !screens::hasHeader(sm.model().state)) return;
+  int level = icons::wifiLevel((int)lroundf(rssiAvg));
+  if (level == shownLevel) {
+    levelChanges = 0;
+    return;
+  }
+  if (levelChanges < 255) levelChanges++;
+  if (levelChanges < cfg::WIFI_STABLE_SAMPLES ||
+      millis() - lastRenderAt < cfg::WIFI_REDRAW_MIN_MS) {
+    return;
+  }
+  Serial.printf("[wifi] nivel %d -> %d (%.0f dBm)\n", shownLevel, level, rssiAvg);
+  refreshNetInfo();
+  renderScreen(true);
 }
 
 void onButton(const input::ButtonEvent& e) {
@@ -159,6 +211,13 @@ bool onMessage(const char* json, size_t len, String& reply) {
       const Model& m = sm.model();
       const char* src = cmd.source.length() ? cmd.source.c_str() : "web";
       transport.publishEvent(proto::waiterCall(m.table, m.hasOrder ? m.order.id : String(), src));
+    }
+    return true;
+  }
+  if (cmd.type == proto::CmdType::CancelWaiter) {
+    if (sm.cancelWaiter()) {
+      const char* src = cmd.source.length() ? cmd.source.c_str() : "web";
+      transport.publishEvent(proto::simpleEvent("waiter_cancel", sm.model().table, src));
     }
     return true;
   }
@@ -247,7 +306,9 @@ void loop() {
 
   if (sm.takeDirty()) {
     refreshNetInfo();
-    screens::render(sm.model());  // bloquea ~2 s durante el refresco
+    renderScreen(false);
+  } else {
+    updateWifiIndicator();
   }
   if (sm.takeStateChanged() || nfc::url() != nfcBefore || nfc::present() != nfcWas ||
       millis() - lastStatusAt >= cfg::STATUS_EVERY_MS) {

@@ -16,7 +16,9 @@
 // Textos opcionales en show_charge: "qr_title" (encima del QR).
 // Si no vienen, se usan los de screens/Texts.h.
 //   {"type":"request_bill","source":"web"}   el cliente pide la cuenta desde la web
-//   {"type":"waiter_ack"}
+//   {"type":"call_waiter","source":"web"}    el cliente llama al camarero desde la web
+//   {"type":"cancel_waiter","source":"web"}  el cliente cancela la llamada
+//   {"type":"waiter_ack"}                    el camarero va (cierra la llamada)
 //   {"type":"debug_button","key":3,"long":false}   (solo pruebas)
 //
 // Desde el DOT:
@@ -24,7 +26,9 @@
 //   {"type":"button","dot":"dot01","key":3,"long":false}
 //   {"type":"menu_shown","dot":"dot01","table":"12"}
 //   {"type":"bill_request","dot":"dot01","table":"12","source":"dot"|"web"}
-//   {"type":"status","dot":"dot01","state":"CHARGE",...}
+//   {"type":"waiter_cancel","dot":"dot01","table":"12","source":"web"}
+//   {"type":"status","dot":"dot01","state":"CHARGE","call":true,...}
+//     call = hay una llamada al camarero sin atender
 #pragma once
 #include <Arduino.h>
 
@@ -37,6 +41,7 @@ enum class CmdType : uint8_t {
   SetMenu,
   RequestBill,
   CallWaiter,
+  CancelWaiter,
   PaymentUpdate,
   PaymentDone,
   Reset,
@@ -62,6 +67,7 @@ struct Status {
   const char* state;
   String table, order, ip, transport;
   String nfc, nfcUrl, i2c, nfcDiag;  // estado del chip NFC y URL que lleva
+  bool call;  // llamada al camarero sin atender
   int rssi;
   int battery;
   uint32_t uptimeS;

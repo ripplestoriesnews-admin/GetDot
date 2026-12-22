@@ -218,9 +218,12 @@ void updating() {
   gfx::flush(drawnOnce && cfg::PARTIAL_REFRESH);
 }
 
-void render(const Model& m) {
+bool hasHeader(State s) { return s != State::Idle && s != State::Offline; }
+
+void render(const Model& m, bool netOnly) {
   uint32_t t0 = millis();
-  bool usePartial = choosePartial(m.state);
+  bool usePartial = netOnly ? cfg::PARTIAL_REFRESH && drawnOnce && partialsInRow < cfg::MAX_PARTIALS
+                            : choosePartial(m.state);
   gfx::clear();
   switch (m.state) {
     case State::Idle:    idle(m); break;

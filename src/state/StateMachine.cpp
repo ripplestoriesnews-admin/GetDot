@@ -43,6 +43,19 @@ State StateMachine::resumeTarget() const {
   return m_.order.paid > 0 ? State::Partial : State::Charge;
 }
 
+// Al salir de WAITER: sin cuenta abierta, vuelve a la carta si se llamo desde ella
+State StateMachine::waiterDoneTarget() const {
+  return !m_.hasOrder && waiterReturn_ == State::Menu ? State::Menu : resumeTarget();
+}
+
+void StateMachine::setCall(bool on) {
+  if (m_.callActive == on) return;
+  m_.callActive = on;
+  if (on) callAt_ = millis();
+  stateChanged_ = true;  // para publicar el status con el nuevo "call"
+  Serial.printf("[camarero] llamada %s\n", on ? "activa" : "cerrada");
+}
+
 bool StateMachine::apply(const proto::Command& c, String& error) {
   using proto::CmdType;
   if (c.table.length()) m_.table = c.table;
@@ -110,12 +123,14 @@ bool StateMachine::apply(const proto::Command& c, String& error) {
     }
 
     case CmdType::Reset:
+      setCall(false);
       clearOrder();
       go(State::Idle);
       return true;
 
     case CmdType::WaiterAck:
       m_.waiterAcked = true;
+      setCall(false);
       go(State::Waiter);
       return true;
 
@@ -137,11 +152,26 @@ StateMachine::ButtonAction StateMachine::mainButton() {
 }
 
 bool StateMachine::waiterCall() {
-  if (m_.state == State::Waiter || m_.state == State::Offline) return false;
+  if (m_.state == State::Offline) return false;
+  if (m_.state == State::Waiter) {
+    // Ya en pantalla (p. ej. "conta solicitada"): solo abre la llamada si no la habia
+    if (m_.callActive) return false;
+    setCall(true);
+    return true;
+  }
+  setCall(true);
   waiterReturn_ = m_.state == State::Menu ? State::Menu : State::Idle;
   m_.waiterAcked = false;
   m_.billRequested = false;
   go(State::Waiter);
+  return true;
+}
+
+bool StateMachine::cancelWaiter() {
+  if (!m_.callActive) return false;
+  setCall(false);
+  // Si la pantalla de "camarero avisado" sigue, se quita ya
+  if (m_.state == State::Waiter && !m_.billRequested) go(waiterDoneTarget());
   return true;
 }
 
@@ -183,9 +213,9 @@ void StateMachine::tick() {
     go(State::Idle);
   } else if (m_.state == State::Waiter &&
              in >= (m_.billRequested ? cfg::BILL_SCREEN_MS : cfg::WAITER_SCREEN_MS)) {
-    // Sin cuenta abierta, vuelve a la carta si se llamo desde ella
-    go(!m_.hasOrder && waiterReturn_ == State::Menu ? State::Menu : resumeTarget());
+    go(waiterDoneTarget());
   }
+  if (m_.callActive && now - callAt_ >= cfg::WAITER_CALL_MAX_MS) setCall(false);
   if (!m_.net.connected && m_.state != State::Offline &&
       now - disconnectedAt_ >= cfg::OFFLINE_GRACE_MS) {
     go(State::Offline);

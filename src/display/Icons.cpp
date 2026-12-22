@@ -7,35 +7,51 @@ namespace icons {
 using gfx::BLACK;
 using gfx::WHITE;
 
-static int wifiLevel(int rssi) {
-  if (rssi >= -55) return 4;
-  if (rssi >= -65) return 3;
-  if (rssi >= -75) return 2;
-  if (rssi >= -85) return 1;
+int wifiLevel(int rssi) {
+  if (rssi >= -60) return 4;
+  if (rssi >= -70) return 3;
+  if (rssi >= -80) return 2;
+  if (rssi >= -90) return 1;
   return 0;
 }
 
-int16_t wifiWidth(uint8_t s) { return 4 * 3 * s + 3 * s; }
+int16_t wifiWidth(uint8_t s) { return 16 * s + 1; }
 
 void wifi(int16_t x, int16_t y, int rssi, bool connected, uint8_t s) {
   Adafruit_GFX& d = gfx::canvas();
   int level = connected ? wifiLevel(rssi) : 0;
-  int16_t bw = 3 * s, gap = s, hMax = 12 * s;
-  for (int i = 0; i < 4; i++) {
-    int16_t bh = 3 * s * (i + 1);
-    int16_t bx = x + i * (bw + gap);
-    int16_t by = y + hMax - bh;
-    if (i < level) d.fillRect(bx, by, bw, bh, BLACK);
-    else d.drawRect(bx, by, bw, bh, BLACK);
+  int16_t w = wifiWidth(s), h = 12 * s;
+  // Centro de los arcos: abajo en el centro, subido para que quepa el punto
+  float cx = x + (w - 1) / 2.0f, cy = y + h - 1 - 1.6f * s;
+  // Radios (en unidades de s) del punto y de los tres arcos
+  const float dotR = 1.7f;
+  const float arcIn[3] = {3.4f, 6.2f, 9.0f};
+  const float arcOut[3] = {5.0f, 7.8f, 10.6f};
+  for (int16_t py = y; py < y + h; py++) {
+    for (int16_t px = x; px < x + w; px++) {
+      float dx = px - cx, dy = cy - py;
+      float r = sqrtf(dx * dx + dy * dy) / s;
+      int part = -1;  // 0 = punto, 1..3 = arcos
+      if (r <= dotR) part = 0;
+      else if (dy > 0 && fabsf(dx) <= dy) {  // abanico de 90 grados hacia arriba
+        for (int i = 0; i < 3; i++) {
+          if (r >= arcIn[i] && r <= arcOut[i]) part = i + 1;
+        }
+      }
+      if (part < 0) continue;
+      bool on = part < level;
+      if (on || ((px + py) & 1) == 0) d.drawPixel(px, py, BLACK);
+    }
   }
   if (!connected) {
-    int16_t w = wifiWidth(s);
     uint8_t t = s > 1 ? s : 1;
-    // Aspa con borde blanco para que se lea sobre las barras
-    gfx::thickLine(x, y, x + w - 1, y + hMax - 1, t + 2, WHITE);
-    gfx::thickLine(x, y + hMax - 1, x + w - 1, y, t + 2, WHITE);
-    gfx::thickLine(x, y, x + w - 1, y + hMax - 1, t, BLACK);
-    gfx::thickLine(x, y + hMax - 1, x + w - 1, y, t, BLACK);
+    int16_t m = 2 * s;  // aspa algo mas pequena que el icono
+    int16_t x0 = x + m, y0 = y + m, x1 = x + w - 1 - m, y1 = y + h - 1;
+    // Con borde blanco para que se lea sobre los arcos
+    gfx::thickLine(x0, y0, x1, y1, t + 2, WHITE);
+    gfx::thickLine(x0, y1, x1, y0, t + 2, WHITE);
+    gfx::thickLine(x0, y0, x1, y1, t, BLACK);
+    gfx::thickLine(x0, y1, x1, y0, t, BLACK);
   }
 }
 

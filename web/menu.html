@@ -15,6 +15,7 @@
   .wrap { padding-bottom: 90px; }
   .ready { display: block; text-decoration: none; background: var(--ok); color: #fff; border-radius: var(--radius); padding: 14px 18px; margin-bottom: 14px; }
   .ready b { display: block; font-size: 18px; }
+  button.ghost.calling { background: #fde8e8; color: var(--red-dark); }
 </style>
 </head><body>
 
@@ -63,8 +64,20 @@ demo.menu.forEach((sec) => {
   $('sections').appendChild(card);
 });
 
-let requested = false, calledAt = 0;
-const CALL_COOLDOWN_MS = 30000;
+let requested = false;
+// A chamada ao garçom vive no Dot (status.call): fica ativa até o cliente
+// cancelar, o garçom responder "Estou indo" ou expirar. Enquanto o Dot não
+// confirma, o botão mostra já o novo estado (pending).
+let pending = null, pendingAt = 0;  // 'call' | 'cancel'
+const PENDING_MS = 6000;
+function callActive() {
+  const real = !!(bus.status && bus.status.call);
+  if (pending && Date.now() - pendingAt < PENDING_MS) {
+    if ((pending === 'call') !== real) return pending === 'call';
+  }
+  pending = null;
+  return real;
+}
 function render() {
   const s = bus.status, o = bus.order;
   if (s && s.table) $('pTable').textContent = 'Mesa ' + s.table;
@@ -78,16 +91,19 @@ function render() {
   const b = $('bBill');
   b.disabled = !bus.connected || requested || open;
   b.textContent = requested ? 'Conta solicitada' : 'Pedir a conta';
-  const w = $('bWaiter'), called = Date.now() - calledAt < CALL_COOLDOWN_MS;
-  w.disabled = !bus.connected || called;
-  w.textContent = called ? 'Garçom chamado' : 'Chamar o garçom';
+  const w = $('bWaiter'), called = callActive();
+  w.disabled = !bus.connected;
+  w.textContent = called ? 'Cancelar chamada' : 'Chamar o garçom';
+  w.classList.toggle('calling', called);
 }
 $('bWaiter').onclick = () => {
-  if (bus.cmd({ type: 'call_waiter', source: 'web' })) {
-    calledAt = Date.now();
-    Dot.toast('Garçom chamado! Já vamos atendê-lo.', 'ok');
+  const cancel = callActive();
+  if (bus.cmd({ type: cancel ? 'cancel_waiter' : 'call_waiter', source: 'web' })) {
+    pending = cancel ? 'cancel' : 'call';
+    pendingAt = Date.now();
+    Dot.toast(cancel ? 'Chamada cancelada.' : 'Garçom chamado! Já vamos atendê-lo.', 'ok');
     render();
-    setTimeout(render, CALL_COOLDOWN_MS + 100);
+    setTimeout(render, PENDING_MS + 100);
   }
 };
 $('bBill').onclick = () => {

@@ -3,7 +3,7 @@
 //
 // Topicos (dot/<id>/...):
 //   cmd     comandos hacia el Dot (ver src/protocol/Protocol.h)
-//   evt     eventos del Dot: menu_shown, bill_request, waiter_call, button, error
+//   evt     eventos del Dot: menu_shown, bill_request, waiter_call, waiter_cancel, button, error
 //   status  ultimo estado del Dot (retenido)
 //   online  "1"/"0" (retenido)
 //   order   la cuenta en curso (retenido). La comparten TPV, pagina de pago y control.

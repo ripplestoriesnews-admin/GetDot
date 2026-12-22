@@ -107,6 +107,7 @@ bus.on('conn', render).on('online', (on) => { log(on ? 'Dot en línea' : 'Dot de
 bus.on('evt', (e) => {
   log('← ' + JSON.stringify(e));
   if (e.type === 'waiter_call') { Dot.toast(`Mesa ${e.table} llama al camarero`, 'bad'); Dot.beep(); }
+  if (e.type === 'waiter_cancel') Dot.toast(`Mesa ${e.table} cancela la llamada`);
 });
 bus.on('error', (m) => { log('✗ ' + m); Dot.toast(m, 'bad'); });
 render();

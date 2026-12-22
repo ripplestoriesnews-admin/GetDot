@@ -15,6 +15,7 @@ CmdType typeFromString(const char* t) {
   if (!strcmp(t, "set_menu")) return CmdType::SetMenu;
   if (!strcmp(t, "request_bill")) return CmdType::RequestBill;
   if (!strcmp(t, "call_waiter")) return CmdType::CallWaiter;
+  if (!strcmp(t, "cancel_waiter")) return CmdType::CancelWaiter;
   if (!strcmp(t, "payment_update")) return CmdType::PaymentUpdate;
   if (!strcmp(t, "payment_done")) return CmdType::PaymentDone;
   if (!strcmp(t, "reset")) return CmdType::Reset;
@@ -125,6 +126,7 @@ String status(const Status& s) {
   doc["state"] = s.state;
   doc["table"] = s.table;
   doc["order"] = s.order;
+  doc["call"] = s.call;
   doc["ip"] = s.ip;
   doc["rssi"] = s.rssi;
   doc["battery"] = s.battery;

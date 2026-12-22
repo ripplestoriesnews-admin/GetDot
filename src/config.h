@@ -66,9 +66,16 @@ constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 15000;
 constexpr uint32_t OFFLINE_GRACE_MS        = 8000;   // cortes breves no cambian la pantalla
 constexpr uint32_t PAID_SCREEN_MS          = 10000;  // PAID -> IDLE
 constexpr uint32_t WAITER_SCREEN_MS        = 8000;   // WAITER -> estado anterior
+constexpr uint32_t WAITER_CALL_MAX_MS      = 10UL * 60 * 1000;  // llamada sin atender caduca
 constexpr uint32_t MENU_SCREEN_MS          = 15UL * 60 * 1000;  // MENU -> IDLE
 constexpr uint32_t BILL_SCREEN_MS          = 60000;  // "Conta solicitada" hasta que llegue el cobro
 constexpr uint32_t STATUS_EVERY_MS         = 30000;
+// Indicador de WiFi: muestra del RSSI cada WIFI_SAMPLE_MS (media movil); se
+// redibuja cuando el nivel cambia y se mantiene WIFI_STABLE_SAMPLES muestras,
+// y como mucho una vez cada WIFI_REDRAW_MIN_MS.
+constexpr uint32_t WIFI_SAMPLE_MS          = 5000;
+constexpr uint8_t  WIFI_STABLE_SAMPLES     = 3;
+constexpr uint32_t WIFI_REDRAW_MIN_MS      = 30000;
 
 // ---- Energia ----
 // En reposo el WiFi pasa a light sleep (despierta en cada beacon del router) y

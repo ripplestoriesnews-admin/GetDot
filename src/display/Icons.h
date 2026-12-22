@@ -4,10 +4,13 @@
 
 namespace icons {
 
-// Barras de cobertura WiFi. (x, y) = esquina superior izquierda, s = escala.
-// Ocupa (4*3*s + 3*s) x (4*3*s) px. Sin conexion: barras vacias con un aspa.
+// Icono de WiFi: punto y tres arcos que se rellenan segun la senal; los que
+// no llegan se dibujan punteados. (x, y) = esquina superior izquierda,
+// s = escala. Ocupa wifiWidth(s) x 12*s px. Sin conexion: todo punteado y un aspa.
 void wifi(int16_t x, int16_t y, int rssi, bool connected, uint8_t s = 1);
 int16_t wifiWidth(uint8_t s = 1);
+// Nivel de senal 0..4 (4 = punto + 3 arcos) a partir del RSSI en dBm.
+int wifiLevel(int rssi);
 
 // Bateria 22x11 px. pct < 0 = desconocido (no se dibuja).
 void battery(int16_t x, int16_t y, int pct);

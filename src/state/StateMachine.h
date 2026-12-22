@@ -37,6 +37,7 @@ struct Model {
   int32_t paidAmount = 0;    // importe mostrado en PAID
   bool waiterAcked = false;  // WAITER: el camarero ha confirmado
   bool billRequested = false;  // WAITER: se ha pedido la cuenta (no solo llamar)
+  bool callActive = false;     // llamada al camarero sin atender (dura mas que la pantalla)
   NetInfo net;
 };
 
@@ -55,6 +56,8 @@ class StateMachine {
 
   // Llamada al camarero. Devuelve true si hay que enviar el aviso.
   bool waiterCall();
+  // El cliente cancela la llamada. Devuelve true si habia una que cancelar.
+  bool cancelWaiter();
   // Peticion de la cuenta (boton o web). Devuelve true si hay que avisar.
   bool billRequest();
 
@@ -74,11 +77,14 @@ class StateMachine {
   void go(State s);
   void clearOrder();
   State resumeTarget() const;
+  State waiterDoneTarget() const;
+  void setCall(bool on);
 
   Model m_;
   State waiterReturn_ = State::Idle;
   State offlineReturn_ = State::Idle;
   uint32_t enteredAt_ = 0;
+  uint32_t callAt_ = 0;
   uint32_t disconnectedAt_ = 0;
   bool dirty_ = true;
   bool stateChanged_ = true;

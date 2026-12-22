@@ -4,7 +4,11 @@
 
 namespace screens {
 
-void render(const Model& m);  // dibuja la pantalla del estado actual y refresca
+// Dibuja la pantalla del estado actual y refresca. netOnly = solo ha cambiado
+// el indicador de red: refresco parcial si se puede (sin parpadeo).
+void render(const Model& m, bool netOnly = false);
+// El estado muestra la cabecera con el indicador de WiFi
+bool hasHeader(State s);
 
 void idle(const Model& m);
 void menu(const Model& m);

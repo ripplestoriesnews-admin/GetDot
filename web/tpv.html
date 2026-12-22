@@ -170,10 +170,11 @@ $('bCancel').onclick = () => {
 };
 
 // ---------- Avisos do Dot ----------
-function alertBox(kind, title, sub, action, onAction) {
+function alertBox(kind, title, sub, action, onAction, table) {
   const div = document.createElement('div');
   div.className = 'alert';
   div.dataset.kind = kind;
+  if (table) div.dataset.table = table;
   div.innerHTML = '<div class="title"></div><div class="sub"></div><button></button>';
   div.querySelector('.title').textContent = title;
   div.querySelector('.sub').textContent = sub;
@@ -191,7 +192,11 @@ bus.on('evt', (e) => {
       $('newCard').scrollIntoView({ behavior: 'smooth' });
     });
   } else if (e.type === 'waiter_call') {
-    alertBox('call', `Mesa ${e.table} chamou o garçom`, `${Dot.time(Date.now())} · ${via(e)}`, 'Estou indo', () => bus.cmd({ type: 'waiter_ack' }));
+    alertBox('call', `Mesa ${e.table} chamou o garçom`, `${Dot.time(Date.now())} · ${via(e)}`, 'Estou indo', () => bus.cmd({ type: 'waiter_ack' }), String(e.table));
+  } else if (e.type === 'waiter_cancel') {
+    // O cliente cancelou: tira o aviso dessa mesa
+    document.querySelectorAll(`.alert[data-kind="call"][data-table="${CSS.escape(String(e.table))}"]`).forEach((d) => d.remove());
+    Dot.toast(`Mesa ${e.table} cancelou a chamada`);
   } else if (e.type === 'menu_shown') {
     Dot.toast(`Mesa ${e.table} abriu o cardápio no Dot`);
   } else if (e.type === 'error') {
