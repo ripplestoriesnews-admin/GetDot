@@ -575,6 +575,23 @@ function renderSheet() {
     sh.append(row);
   }
   if (f.bill && o && o.status === 'open') sh.append(btn('Avisar que a conta já está no Dot', 'ghost', () => { f.bill = null; saveFloor(); renderMesas(); }));
+  // Pantalla del Dot: carta o reposo
+  const dotRow = el('div', 'row'); dotRow.style.marginTop = '10px';
+  const busyDot = () => {
+    const cur = bus.order;
+    return cur && cur.status === 'open' &&
+      !confirm(`O Dot está cobrando a mesa ${cur.table}. Trocar a tela do Dot mesmo assim?`);
+  };
+  dotRow.append(
+    btn('Mostrar cardápio', 'ghost', () => {
+      if (busyDot()) return;
+      if (bus.cmd(Dot.menuCmd('show_menu'))) { Dot.toast(`Cardápio no Dot · Mesa ${t}`, 'ok'); closeSheet(); }
+    }),
+    btn('Dot em repouso', 'ghost', () => {
+      if (busyDot()) return;
+      if (bus.cmd({ type: 'reset', table: t })) { Dot.toast('Dot em repouso'); closeSheet(); }
+    }));
+  sh.append(dotRow);
   const close = btn('Fechar', 'ghost', closeSheet); close.style.marginTop = '10px';
   sh.append(close);
 }
