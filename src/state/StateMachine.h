@@ -20,6 +20,7 @@ struct NetInfo {
   bool connected = false;
   int rssi = 0;
   int battery = -1;
+  bool charging = false;
   String ip, ssid, hostname;
 };
 

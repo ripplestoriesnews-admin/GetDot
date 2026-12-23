@@ -91,7 +91,17 @@ constexpr uint32_t WIFI_REDRAW_MIN_MS      = 30000;
 // WiFi siempre despierto para que los mensajes lleguen sin retraso.
 constexpr bool IDLE_LIGHT_SLEEP = true;
 constexpr uint32_t IDLE_LOOP_PAUSE_MS = 30;  // corta: el boton se sigue leyendo bien
-constexpr bool HAS_BATTERY = false;  // lectura de bateria en A0 (fase 6)
+// Bateria 18650 medida en A0 con un divisor de dos 10k: B+ -- 10k -- A0 -- 10k -- GND.
+// La NodeMCU ya trae otro divisor 220k/100k en A0 (fondo de escala 3,2 V en el pin),
+// que queda en paralelo con el 10k de abajo:
+//   V = lectura/1023 * 3,2 * (10 + 10||320)/(10||320) = lectura/1023 * 6,50
+// Si se cambian las resistencias o tras calibrar con polimetro, ajustar BATT_SCALE.
+constexpr bool HAS_BATTERY = true;
+constexpr float BATT_SCALE = 6.50f;          // voltios de bateria a lectura 1023
+constexpr uint32_t BATT_SAMPLE_MS = 20000;   // cada cuanto se mide
+constexpr float BATT_EMPTY_V = 3.30f;        // 0 %
+constexpr uint8_t BATT_STABLE_SAMPLES = 3;   // muestras seguidas antes de redibujar
+constexpr float BATT_CHARGE_JUMP_V = 0.06f;  // salto que indica enchufar o desenchufar
 
 // ---- Pruebas ----
 // true = IP en pequeno bajo la marca (para encontrar la pagina de pruebas local;

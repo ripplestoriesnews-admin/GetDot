@@ -133,6 +133,9 @@ String status(const Status& s) {
   doc["ip"] = s.ip;
   doc["rssi"] = s.rssi;
   doc["battery"] = s.battery;
+  if (s.batteryMv >= 0) doc["batteryMv"] = s.batteryMv;
+  if (s.adc >= 0) doc["adc"] = s.adc;
+  if (s.batteryMv >= 0) doc["charging"] = s.charging;
   doc["uptime"] = s.uptimeS;
   doc["heap"] = s.heap;
   doc["heapMin"] = s.heapMin;

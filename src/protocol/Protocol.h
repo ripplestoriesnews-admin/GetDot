@@ -75,6 +75,9 @@ struct Status {
   bool call;  // llamada al camarero sin atender
   int rssi;
   int battery;
+  int batteryMv = -1;  // tension de la bateria en mV
+  int adc = -1;        // lectura media de A0 (para calibrar)
+  bool charging = false;
   uint32_t uptimeS;
   uint32_t heap;
   uint32_t heapMin;   // minimo de memoria libre desde el arranque

@@ -55,13 +55,43 @@ void wifi(int16_t x, int16_t y, int rssi, bool connected, uint8_t s) {
   }
 }
 
-void battery(int16_t x, int16_t y, int pct) {
-  if (pct < 0) return;
+void battery(int16_t x, int16_t y, int level, bool charging) {
+  if (level < 0) return;
   Adafruit_GFX& d = gfx::canvas();
-  d.drawRect(x, y, 20, 11, BLACK);
-  d.fillRect(x + 20, y + 3, 2, 5, BLACK);
-  int16_t w = (int16_t)(16L * constrain(pct, 0, 100) / 100);
-  if (w > 0) d.fillRect(x + 2, y + 2, w, 7, BLACK);
+  // Cuerpo 22x12 con borne a la derecha y 4 rayas; las que faltan, punteadas
+  d.drawRect(x, y, 22, 12, BLACK);
+  d.drawRect(x + 1, y + 1, 20, 10, BLACK);
+  d.fillRect(x + 22, y + 3, 2, 6, BLACK);
+  for (int i = 0; i < 4; i++) {
+    int16_t bx = x + 3 + i * 4;
+    if (i < level) {
+      d.fillRect(bx, y + 3, 3, 6, BLACK);
+    } else {
+      for (int16_t py = y + 3; py < y + 9; py++) {
+        for (int16_t px = bx; px < bx + 3; px++) {
+          if (((px + py) & 1) == 0) d.drawPixel(px, py, BLACK);
+        }
+      }
+    }
+  }
+  if (charging) {
+    // Rayo encima de las rayas, con borde blanco para que se lea
+    const int16_t px[6] = {13, 8, 11, 9, 14, 11}, py[6] = {2, 7, 7, 10, 5, 5};
+    for (int pass = 0; pass < 2; pass++) {
+      uint16_t c = pass == 0 ? WHITE : BLACK;
+      int16_t o = pass == 0 ? 1 : 0;
+      for (int16_t dx = -o; dx <= o; dx++) {
+        for (int16_t dy = -o; dy <= o; dy++) {
+          d.fillTriangle(x + px[0] + dx, y + py[0] + dy, x + px[1] + dx, y + py[1] + dy,
+                         x + px[2] + dx, y + py[2] + dy, c);
+          d.fillTriangle(x + px[3] + dx, y + py[3] + dy, x + px[4] + dx, y + py[4] + dy,
+                         x + px[5] + dx, y + py[5] + dy, c);
+          d.fillTriangle(x + px[0] + dx, y + py[0] + dy, x + px[2] + dx, y + py[2] + dy,
+                         x + px[5] + dx, y + py[5] + dy, c);
+        }
+      }
+    }
+  }
 }
 
 void check(int16_t cx, int16_t cy, int16_t r) {

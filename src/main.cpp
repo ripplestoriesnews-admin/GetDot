@@ -71,6 +71,9 @@ void publishStatus() {
   s.transport = transport.name();
   s.rssi = wifi.connected() ? wifi.rssi() : 0;
   s.battery = power::batteryPercent();
+  s.batteryMv = power::batteryMv();
+  s.adc = power::batteryRaw();
+  s.charging = power::batteryCharging();
   s.uptimeS = millis() / 1000;
   s.heap = ESP.getFreeHeap();
   s.heapMin = heapMin;
@@ -130,6 +133,12 @@ bool rssiValid = false;
 uint32_t rssiSampleAt = 0;
 int shownLevel = -1;  // nivel de WiFi dibujado en pantalla
 uint8_t levelChanges = 0;
+int shownBatt = -1;    // rayas de bateria dibujadas (+10 si cargando)
+uint8_t battChanges = 0;
+int battCode(int pct, bool charging) {
+  int l = power::batteryLevel(pct);
+  return l < 0 ? -1 : l + (charging ? 10 : 0);
+}
 uint32_t lastRenderAt = 0;
 
 void sampleRssi() {
@@ -148,6 +157,7 @@ void refreshNetInfo() {
   if (!rssiValid) sampleRssi();
   n.rssi = rssiValid ? (int)lroundf(rssiAvg) : 0;
   n.battery = power::batteryPercent();
+  n.charging = power::batteryCharging();
   n.ip = wifi.connected() ? wifi.ip() : String();
   n.ssid = wifi.ssid();
   n.hostname = wifi.hostname();
@@ -159,6 +169,8 @@ void renderScreen(bool netOnly) {
   screens::render(m, netOnly);  // bloquea ~2 s durante el refresco
   shownLevel = icons::wifiLevel(m.net.rssi);
   levelChanges = 0;
+  shownBatt = battCode(m.net.battery, m.net.charging);
+  battChanges = 0;
   lastRenderAt = millis();
 }
 
@@ -180,6 +192,24 @@ void updateWifiIndicator() {
     return;
   }
   Serial.printf("[wifi] nivel %d -> %d (%.0f dBm)\n", shownLevel, level, rssiAvg);
+  refreshNetInfo();
+  renderScreen(true);
+}
+
+// Mide la bateria y redibuja la cabecera si cambian las rayas o la carga. Enchufar
+// o desenchufar se ve enseguida; las rayas, tras varias muestras iguales.
+void updateBatteryIndicator() {
+  if (!power::sampleBattery()) return;
+  if (!screens::hasHeader(sm.model().state)) return;
+  int code = battCode(power::batteryPercent(), power::batteryCharging());
+  if (code == shownBatt) {
+    battChanges = 0;
+    return;
+  }
+  bool chargeFlip = (code >= 10) != (shownBatt >= 10);
+  if (battChanges < 255) battChanges++;
+  if (!chargeFlip && battChanges < cfg::BATT_STABLE_SAMPLES) return;
+  diag::log("bateria %d -> %d, %d mV", shownBatt, code, power::batteryMv());
   refreshNetInfo();
   renderScreen(true);
 }
@@ -285,6 +315,7 @@ void setup() {
   };
   wifi.begin(nets, sizeof(nets) / sizeof(nets[0]), cfg::HOSTNAME);
   power::begin();
+  power::sampleBattery(true);
   bool ok = wifi.waitConnected(cfg::WIFI_CONNECT_TIMEOUT_MS);
   refreshNetInfo();
   sm.setConnected(ok, /*immediate=*/true);
@@ -348,6 +379,7 @@ void loop() {
     renderScreen(false);
   } else {
     updateWifiIndicator();
+    updateBatteryIndicator();
   }
   diag::phase(diag::P_STATUS);
   if (sm.takeStateChanged() || nfc::url() != nfcBefore || nfc::present() != nfcWas ||

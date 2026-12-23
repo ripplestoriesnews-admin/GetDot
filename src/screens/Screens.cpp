@@ -6,6 +6,7 @@
 #include "config.h"
 #include "display/Display.h"
 #include "display/Icons.h"
+#include "power/Power.h"
 #include "screens/Texts.h"
 
 using gfx::Align;
@@ -49,7 +50,7 @@ void header(const Layout& l, const Model& m) {
   gfx::text(Font::BodyBold, l.M, 14, txt::TABLE + m.table);
   int16_t x = l.W - l.M - icons::wifiWidth();
   icons::wifi(x, 3, m.net.rssi, m.net.connected);
-  if (m.net.battery >= 0) icons::battery(x - 28, 4, m.net.battery);
+  if (m.net.battery >= 0) icons::battery(x - 32, 3, power::batteryLevel(m.net.battery), m.net.charging);
   gfx::hline(0, l.headerY, l.W);
 }
 

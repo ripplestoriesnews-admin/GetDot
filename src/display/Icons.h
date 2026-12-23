@@ -13,7 +13,8 @@ int16_t wifiWidth(uint8_t s = 1);
 int wifiLevel(int rssi);
 
 // Bateria 22x11 px. pct < 0 = desconocido (no se dibuja).
-void battery(int16_t x, int16_t y, int pct);
+// Pila con 4 rayas (level 0..4); level < 0 no dibuja nada. Ocupa 24x12 px.
+void battery(int16_t x, int16_t y, int level, bool charging = false);
 
 // Circulo negro con una marca de verificacion blanca.
 void check(int16_t cx, int16_t cy, int16_t r);
