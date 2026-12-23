@@ -7,6 +7,8 @@ window.DOT_DEMO = {
   currency: 'BRL',
   venue: 'Café Getnet',
   table: '7',                      // mesa por defecto del TPV
+  waiter: 'Lucas',                 // camarero que usa el TPV (cabecera de Mesas)
+  tables: ['3', '5', '7', '9', '12', '14'],  // salon de la vista Mesas (se anaden las que lleguen por eventos)
   payMethod: 'Pix',
   // Recibo (datos ficticios de demostracion, enmascarados como en un recibo real)
   merchant: { name: 'Café Getnet', cnpj: 'XX.XXX.XXX/0001-XX' },
@@ -26,21 +28,23 @@ window.DOT_DEMO = {
 
   // Carta: la ve el cliente y el TPV la usa para rellenar importe y concepto
   // (el importe y el concepto se pueden escribir libremente en el TPV).
+  // icon: dibujo del producto en el catalogo del TPV; img: foto opcional (ruta o URL);
+  // top: sale en la pestana "Mais vendidos".
   menu: [
     { section: 'Cafés', items: [
-      { name: 'Espresso', price: 600 },
-      { name: 'Café coado', price: 700 },
-      { name: 'Cappuccino', price: 1200 },
-      { name: 'Latte', price: 1300 },
+      { name: 'Espresso', price: 600, icon: '☕', top: true },
+      { name: 'Café coado', price: 700, icon: '☕' },
+      { name: 'Cappuccino', price: 1200, icon: '☕', top: true },
+      { name: 'Latte', price: 1300, icon: '🥛' },
     ] },
     { section: 'Para acompanhar', items: [
-      { name: 'Pão de queijo', price: 800 },
-      { name: 'Croissant', price: 1100 },
-      { name: 'Bolo de cenoura', price: 1000 },
+      { name: 'Pão de queijo', price: 800, icon: '🧀', top: true },
+      { name: 'Croissant', price: 1100, icon: '🥐' },
+      { name: 'Bolo de cenoura', price: 1000, icon: '🍰', top: true },
     ] },
     { section: 'Bebidas', items: [
-      { name: 'Suco de laranja', price: 1100 },
-      { name: 'Água mineral', price: 500 },
+      { name: 'Suco de laranja', price: 1100, icon: '🍊' },
+      { name: 'Água mineral', price: 500, icon: '💧' },
     ] },
   ],
 };

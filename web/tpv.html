@@ -2,81 +2,239 @@
 <html lang="pt-BR"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#ec0000">
+<meta name="theme-color" content="#f4f4f6">
 <title>Getnet · Maquininha</title>
 <link rel="stylesheet" href="css/app.css">
 <style>
-  .display { text-align: right; padding: 4px 4px 12px; }
-  .display .amount { font-size: 48px; }
-  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .keypad button { background: #f1f1f4; color: var(--ink); font-size: 26px; font-weight: 500; padding: 14px 0; border-radius: 12px; }
-  .keypad button.fn { font-size: 16px; color: var(--muted); }
-  .items { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .items button { width: auto; font-size: 14px; font-weight: 500; padding: 8px 10px; border-radius: 99px; background: #f1f1f4; color: var(--ink); }
-  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  :root { --tile: #e9eff4; --blue: #2f7bf5; --amber: #f5a623; --green: #1fb45a; --grey: #9a9ca3; }
+  body { background: var(--bg); }
+  .app { max-width: 480px; margin: 0 auto; padding: 12px 12px 120px; }
+  svg { display: block; }
+  button.ico { width: 40px; height: 40px; padding: 0; border-radius: 10px; background: transparent; color: var(--red); flex: none; }
+  button.ico svg { width: 24px; height: 24px; }
+
+  /* Aviso del Dot (arriba en todas las vistas) */
+  .banner {
+    display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+    background: var(--red); color: #fff; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px;
+    box-shadow: 0 6px 20px rgba(236,0,0,.3); animation: pulse 1.4s infinite; font-weight: 400;
+  }
+  .banner svg { width: 22px; height: 22px; flex: none; }
+  .banner .bt { flex: 1; min-width: 0; }
+  .banner .bt b { display: block; font-size: 15px; font-weight: 700; }
+  .banner .bt small { display: block; font-size: 12.5px; opacity: .92; }
+  .banner .more { background: #fff; color: var(--red); font-size: 12px; font-weight: 700; border-radius: 99px; padding: 2px 8px; flex: none; }
+  .banner .arrow { width: 30px; height: 30px; }
+
+  /* Barra superior de Pagamento / Catalogo */
+  .topnav { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 12px; padding: 6px; box-shadow: var(--shadow); margin-bottom: 18px; }
+  .seg { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .seg button { background: transparent; color: var(--ink); font-weight: 500; font-size: 15px; padding: 10px 6px; border-radius: 8px; }
+  .seg button.on { background: var(--tile); font-weight: 700; }
+
+  .vhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 12px; }
+  .vhead h1 { font-size: 22px; margin: 0; }
+  .vhead .tools { display: flex; align-items: center; gap: 2px; }
+  .mpick { display: inline-flex; align-items: center; gap: 2px; background: #fff; border-radius: 99px; box-shadow: var(--shadow); padding: 3px; }
+  .mpick button { width: 30px; height: 30px; padding: 0; border-radius: 50%; background: var(--tile); color: var(--ink); font-size: 18px; }
+  .mpick span { font-size: 14px; font-weight: 600; padding: 0 6px; white-space: nowrap; }
+
+  /* Vista Mesas */
+  .panel { background: #fff; border-radius: 18px; box-shadow: var(--shadow); padding: 16px; }
+  .mhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px -6px 18px 0; }
+  .venue { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; min-width: 0; }
+  .venue svg { width: 22px; height: 22px; color: var(--red); flex: none; }
+  .venue span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mhead .icons { display: flex; }
+  .panel h1 { font-size: 24px; margin: 0; }
+  .subline { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 14px; margin: 4px 0 14px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mesa {
+    display: block; text-align: left; background: var(--tile); color: var(--ink); border: 2px solid transparent;
+    border-radius: 10px; padding: 12px; font-weight: 400; font-size: 14px; min-height: 92px; position: relative;
+  }
+  .mesa.sel { border-color: var(--blue); background: #f3f7fb; }
+  .mesa .mt { display: flex; justify-content: space-between; align-items: center; }
+  .mesa .mt b { font-family: "Santander Headline", system-ui, sans-serif; font-size: 18px; }
+  .mesa .ms { font-weight: 700; margin-top: 8px; font-size: 13.5px; }
+  .mesa .mx { color: var(--muted); font-size: 13px; }
+  .mesa .dotbadge { position: absolute; right: 10px; bottom: 10px; font-size: 10.5px; font-weight: 700; color: var(--red); background: #fff; border-radius: 99px; padding: 2px 7px; }
+  .sd { width: 14px; height: 14px; border-radius: 50%; display: inline-block; flex: none; }
+  .k-call .sd, .lg .k-call { background: var(--blue); }
+  .k-bill .sd, .lg .k-bill { background: var(--amber); }
+  .k-paid .sd, .lg .k-paid { background: var(--green); }
+  .k-idle .sd, .lg .k-idle { background: var(--grey); }
+  .mesa.k-call:not(.seen) .sd { box-shadow: 0 0 0 0 rgba(47,123,245,.6); animation: ring 1.4s infinite; }
+  @keyframes ring { 70% { box-shadow: 0 0 0 8px rgba(47,123,245,0); } }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #c9c9cf; border-radius: 99px; padding: 3px 10px 3px 5px; font-size: 13px; }
+  .legend .sd { width: 12px; height: 12px; }
+  .section-t { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 22px 0 4px; }
+
+  /* Vista Pagamento */
+  .prompt { text-align: center; color: var(--muted); font-size: 18px; margin: 4px 0 6px; }
+  .amt { text-align: center; font-size: 40px; min-height: 50px; margin-bottom: 4px; }
+  .concept { margin: 6px 0 14px; }
+  .concept input { font-size: 15px; padding: 10px 12px; text-align: center; background: transparent; border-color: #dcdce0; }
+  .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .keypad button { background: #fff; color: var(--ink); font-size: 24px; font-weight: 400; height: 64px; padding: 0; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .keypad button svg { width: 24px; height: 24px; color: var(--red); }
+  .paybar { display: flex; gap: 12px; align-items: center; margin-top: 16px; }
+  .paybar .ico { background: #fff; border: 1.5px solid var(--red); width: 48px; height: 48px; border-radius: 10px; }
+  .paybar .go { flex: 1; border-radius: 99px; padding: 13px; }
+
+  /* Vista Catalogo */
+  .tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -12px 14px; padding: 0 12px; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { width: auto; flex: none; background: #dcdde1; color: var(--ink); font-weight: 500; font-size: 15px; padding: 7px 14px; border-radius: 99px; }
+  .tabs button.on { background: var(--red); color: #fff; font-weight: 600; }
+  .search { margin: -4px 0 12px; }
+  .search input { font-size: 15px; padding: 10px 12px; }
+  .cat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .item { display: flex; flex-direction: column; align-items: stretch; text-align: left; background: #fff; color: var(--ink); padding: 0; border-radius: 8px; overflow: hidden; font-weight: 400; font-size: 13.5px; box-shadow: 0 1px 2px rgba(0,0,0,.05); position: relative; }
+  .item .pic { aspect-ratio: 1 / .92; background: #d9d9dd; display: flex; align-items: center; justify-content: center; font-size: 40px; overflow: hidden; }
+  .item .pic img { width: 100%; height: 100%; object-fit: cover; }
+  .item .pic svg { width: 40px; height: 40px; color: #fff; }
+  .item .nm { padding: 7px 8px 0; line-height: 1.25; min-height: 42px; }
+  .item .pr { padding: 4px 8px 8px; font-weight: 700; }
+  .item.in { box-shadow: 0 0 0 2px var(--red); }
+  .item .q { position: absolute; top: 6px; right: 6px; min-width: 26px; height: 26px; border-radius: 99px; background: var(--red); color: #fff; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; padding: 0 6px; }
+  .item .minus { position: absolute; top: 6px; left: 6px; width: 26px; height: 26px; border-radius: 50%; background: #fff; color: var(--red); font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+  .cartbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -4px 18px rgba(0,0,0,.08);
+  }
+  .cartbar .in { max-width: 456px; margin: 0 auto; }
+  .cartbar .sum { font-size: 13.5px; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; gap: 8px; }
+  .cartbar .sum span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cartbar .sum a { color: var(--red); font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .cartbar .go { border-radius: 99px; padding: 13px; }
+
+  /* Hoja de una mesa / avisos */
+  .sheet { max-height: 88vh; overflow: auto; }
+  .sheet .grab { width: 40px; height: 4px; border-radius: 9px; background: #d5d5da; margin: -6px auto 14px; }
+  .shead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .shead h2 { margin: 0; font-size: 22px; font-family: "Santander Headline", system-ui, sans-serif; }
   .tag { font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 99px; background: #efeff2; white-space: nowrap; }
   .tag.open { background: var(--warn-bg); color: #8a5a00; }
   .tag.paid { background: var(--ok-bg); color: var(--ok); }
-  details summary { cursor: pointer; color: var(--muted); font-size: 14px; margin-top: 12px; }
+  .note { background: #eef4fe; color: #1d4fa8; border-radius: 12px; padding: 12px 14px; font-size: 15px; margin-bottom: 12px; }
+  .note.amber { background: var(--warn-bg); color: #7a4f00; }
+  .ordbox { border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+
+  /* Menu lateral */
+  .drawer-bg { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 30; }
+  .drawer { position: absolute; top: 0; bottom: 0; left: 0; width: min(300px, 84vw); background: #fff; padding: 18px 14px; overflow: auto; animation: slide .2s ease-out; }
+  @keyframes slide { from { transform: translateX(-100%); } }
+  .drawer .brand { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .drawer .brand img { height: 22px; }
+  .drawer .lbl { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 18px 4px 6px; }
+  .drawer button { justify-content: flex-start; background: transparent; color: var(--ink); font-weight: 500; padding: 12px; border-radius: 10px; }
+  .drawer button.on { background: var(--tile); font-weight: 700; }
+  .drawer a { display: block; color: var(--muted); font-size: 14px; padding: 12px; text-decoration: none; }
 </style>
 </head><body>
 
-<div class="bar red">
-  <div class="brand"><img src="img/getnet-white.png" alt="Getnet"><span>Maquininha</span></div>
-  <span id="pDot" class="pill">Dot</span>
-</div>
+<!-- Iconos (inline, sin dependencias) -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M15 6l6 6-6 6"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-store" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4 9l1.5-5h13L20 9M4 9h16M4 9v1.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0V9M5 12.5V20h14v-7.5M10 20v-4h4v4"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.7"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.8l1.6 2.3 2.7-.8.4 2.8 2.6 1.1-1.2 2.5 1.2 2.5-2.6 1.1-.4 2.8-2.7-.8L12 21.2l-1.6-2.3-2.7.8-.4-2.8-2.6-1.1 1.2-2.5-1.2-2.5 2.6-1.1.4-2.8 2.7.8z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16M9 6.5V4h6v2.5M6 6.5l1 13.5h10l1-13.5M10 10v7M14 10v7"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 6H20v12H8.5L3 12z"/><path d="M11 9.5l5 5M16 9.5l-5 5"/></symbol>
+    <symbol id="i-pos" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><rect x="8.5" y="5" width="7" height="5" rx=".8"/><path d="M9 13h.01M12 13h.01M15 13h.01M9 15.7h.01M12 15.7h.01M15 15.7h.01M9 18.4h.01M12 18.4h.01M15 18.4h.01" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="15.5" cy="9.5" r="1.6"/><path d="M3.5 17l5-5 4 4 2.5-2.5 5 4.5"/></symbol>
+  </defs>
+</svg>
 
-<div class="wrap">
-  <div id="alerts"></div>
+<div class="app">
+  <!-- Aviso del Dot: lo mueve el JS al hueco de la vista activa -->
+  <button id="banner" class="banner hidden" type="button">
+    <svg><use href="#i-bell"/></svg>
+    <div class="bt"><b id="bnTitle"></b><small id="bnSub"></small></div>
+    <span id="bnMore" class="more hidden"></span>
+    <svg class="arrow"><use href="#i-arrow"/></svg>
+  </button>
 
-  <!-- Conta em curso -->
-  <div id="current" class="card hidden">
-    <div class="head">
-      <h2 style="margin:0">Mesa <span id="cTable"></span> · Pedido <span id="cId"></span></h2>
-      <span id="cTag" class="tag"></span>
+  <!-- ===== Mesas ===== -->
+  <section id="vMesas" class="view">
+    <div class="panel">
+      <div class="mhead">
+        <div class="venue"><svg><use href="#i-store"/></svg><span id="venue"></span></div>
+        <div class="icons">
+          <button class="ico" id="bHelp" aria-label="Ajuda"><svg><use href="#i-help"/></svg></button>
+          <button class="ico" data-drawer aria-label="Menu"><svg><use href="#i-gear"/></svg></button>
+        </div>
+      </div>
+      <h1>Suas mesas</h1>
+      <div class="subline"><span id="mSummary"></span><span id="pDot" class="pill">Dot</span></div>
+      <div class="bslot"></div>
+      <div class="grid" id="grid"></div>
+      <div class="legend lg">
+        <span><i class="sd k-call"></i>Chamou</span><span><i class="sd k-bill"></i>Conta</span>
+        <span><i class="sd k-paid"></i>Pago</span><span><i class="sd k-idle"></i>Atendendo</span>
+      </div>
+
+      <!-- Avaliacoes dos clientes (pos-pagamento) -->
+      <div id="reviews" class="hidden">
+        <div class="section-t">Avaliações</div>
+        <ul class="payments" id="reviewList" style="margin:0"></ul>
+      </div>
     </div>
-    <div class="amount num" id="cTotal" style="font-size:34px;margin-top:8px"></div>
-    <div class="muted" id="cConcept" style="font-size:15px"></div>
-    <div id="cSplit" class="hidden" style="font-size:15px;font-weight:600;margin-top:4px"></div>
-    <div class="progress"><i id="cBar" style="width:0"></i></div>
-    <ul id="cPayments" class="payments"></ul>
-    <div class="row" style="margin-top:12px">
-      <a id="cLink" class="btn ghost" target="_blank" rel="noopener">Página de pagamento ↗</a>
-      <button id="bCancel" class="ghost">Cancelar</button>
-    </div>
+  </section>
+
+  <!-- Barra comun de Pagamento / Catalogo -->
+  <div id="topnav" class="hidden">
+    <div class="bslot"></div>
+    <nav class="topnav">
+      <button class="ico" data-drawer aria-label="Menu"><svg><use href="#i-menu"/></svg></button>
+      <div class="seg"><button data-go="pay">Pagamento</button><button data-go="cat">Catálogo</button></div>
+    </nav>
   </div>
 
-  <!-- Nova cobrança -->
-  <div class="card" id="newCard">
-    <h2>Nova cobrança</h2>
-    <div class="field">
-      <span>Mesa</span>
-      <div class="stepper"><button data-step="-1">−</button><output id="table"></output><button data-step="1">+</button></div>
+  <!-- ===== Pagamento (valor livre) ===== -->
+  <section id="vPay" class="view hidden">
+    <div class="vhead">
+      <h1>Pagamento</h1>
+      <div class="mpick"><button data-step="-1" aria-label="Mesa anterior">‹</button><span>Mesa <b class="tNum"></b></span><button data-step="1" aria-label="Próxima mesa">›</button></div>
     </div>
-    <div style="padding:8px 0">
-      <input id="concept" type="text" placeholder="Descrição (opcional)" autocomplete="off">
-      <details><summary>Adicionar do cardápio</summary><div class="items" id="items"></div></details>
-    </div>
-    <div class="display"><div class="muted" style="font-size:14px">Valor</div><div id="amt" class="amount num"></div></div>
+    <div class="prompt" id="prompt">Digite o valor</div>
+    <div class="amt amount num hidden" id="amt"></div>
+    <div class="concept"><input id="concept" type="text" placeholder="Descrição (opcional)" autocomplete="off"></div>
     <div class="keypad">
       <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
       <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
       <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
-      <button data-k="C" class="fn">Limpar</button><button data-k="0">0</button><button data-k="B" class="fn">⌫</button>
+      <button data-k="C" aria-label="Limpar"><svg><use href="#i-trash"/></svg></button><button data-k="0">0</button><button data-k="B" aria-label="Apagar"><svg><use href="#i-back"/></svg></button>
     </div>
-    <button id="bSend" style="margin-top:14px" disabled>Enviar para o Dot</button>
-  </div>
+    <div class="paybar">
+      <button class="ico" id="bDotActs" aria-label="Ações do Dot"><svg><use href="#i-pos"/></svg></button>
+      <button class="go" id="bSend" disabled>Receber</button>
+    </div>
+  </section>
 
-  <!-- Avaliações dos clientes (pós-pagamento) -->
-  <div class="card hidden" id="reviews">
-    <h2>Avaliações</h2>
-    <ul class="payments" id="reviewList" style="margin:0"></ul>
-  </div>
-
-  <div class="row">
-    <button id="bMenu" class="ghost small">Mostrar cardápio no Dot</button>
-    <button id="bIdle" class="ghost small">Dot em repouso</button>
-  </div>
+  <!-- ===== Catalogo ===== -->
+  <section id="vCat" class="view hidden">
+    <div class="vhead">
+      <h1>Catálogo</h1>
+      <div class="tools">
+        <div class="mpick"><button data-step="-1" aria-label="Mesa anterior">‹</button><span>Mesa <b class="tNum"></b></span><button data-step="1" aria-label="Próxima mesa">›</button></div>
+        <button class="ico" id="bSearch" aria-label="Buscar"><svg><use href="#i-search"/></svg></button>
+      </div>
+    </div>
+    <div class="search hidden" id="searchBox"><input id="q" type="text" placeholder="Buscar produto" autocomplete="off"></div>
+    <div class="tabs" id="tabs"></div>
+    <div class="cat" id="cat"></div>
+    <div class="cartbar hidden" id="cartbar"><div class="in">
+      <div class="sum"><span id="cartTxt"></span><a id="cartClear">Limpar</a></div>
+      <button class="go" id="bSendCat">Receber</button>
+    </div></div>
+  </section>
 </div>
 
 <script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
@@ -85,167 +243,466 @@
 <script src="js/dot.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
-const { money } = Dot;
+const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+const { money, demo } = Dot;
 const bus = Dot.connect('tpv');
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : `há ${Math.floor(m / 60)} h`; };
 
-// ---------- Nova cobrança: valor livre + descrição livre ----------
-const st = { table: localStorage.getItem('tpvTable') || Dot.demo.table || '1', cents: '' };
-function renderNew() {
-  $('table').textContent = st.table;
-  $('amt').textContent = money(+st.cents || 0);
-  $('bSend').disabled = !bus.connected || !(+st.cents > 0);
-  localStorage.setItem('tpvTable', st.table);
+// =====================================================================
+// Estado del salon: avisos por mesa (persisten en este movil)
+//   t[mesa] = { call: { at, acked, src } | null, bill: { at, src } | null }
+//   sel: mesa resaltada (el ultimo aviso); released: cuenta pagada y mesa liberada
+// =====================================================================
+const FLOOR_KEY = 'tpvFloor:' + bus.dotId;
+const CALL_SEEN_MS = 5 * 60 * 1000;     // "Chamou · visto" se queda 5 min y luego desaparece
+let floor = (() => { try { return JSON.parse(localStorage.getItem(FLOOR_KEY)) || {}; } catch (e) { return {}; } })();
+floor.t = floor.t || {};
+// Avisos de otro dia: fuera
+for (const k in floor.t) {
+  const f = floor.t[k];
+  if (f.call && Date.now() - f.call.at > 3 * 3600e3) f.call = null;
+  if (f.bill && Date.now() - f.bill.at > 3 * 3600e3) f.bill = null;
 }
-document.querySelectorAll('[data-step]').forEach((b) => b.onclick = () => {
-  st.table = String(Math.max(1, Math.min(99, (+st.table || 1) + +b.dataset.step)));
-  renderNew();
+const saveFloor = () => localStorage.setItem(FLOOR_KEY, JSON.stringify(floor));
+const mesa = (t) => (floor.t[t = String(t)] = floor.t[t] || { call: null, bill: null });
+
+function tables() {
+  const set = new Set((demo.tables || []).map(String));
+  Object.keys(floor.t).forEach((t) => set.add(t));
+  if (bus.order && bus.order.table) set.add(String(bus.order.table));
+  if (bus.status && bus.status.table) set.add(String(bus.status.table));
+  return [...set].sort((a, b) => (+a || 0) - (+b || 0) || a.localeCompare(b));
+}
+// Cuenta en curso de una mesa (hay una sola cuenta por Dot)
+function orderOf(t) {
+  const o = bus.order;
+  if (!o || String(o.table) !== String(t) || o.status === 'cancelled') return null;
+  if (o.status === 'paid' && floor.released === o.id) return null;
+  return o;
+}
+const via = (src) => src === 'web' ? 'pelo celular do cliente' : 'pelo botão do Dot';
+
+// Estado que se pinta en la tarjeta: k = call | bill | paid | idle
+function tableState(t) {
+  const f = floor.t[t] || {};
+  const o = orderOf(t);
+  if (f.call && !f.call.acked) return { k: 'call', label: 'Chamou', sub: ago(f.call.at), need: true };
+  if (f.bill) return { k: 'bill', label: 'Pediu a conta', sub: o && o.status === 'open' ? money(Dot.pending(o)) : ago(f.bill.at), need: true };
+  if (f.call && f.call.acked && Date.now() - f.call.at < CALL_SEEN_MS) return { k: 'call', seen: true, label: 'Chamou · visto', sub: ago(f.call.at) };
+  if (o && o.status === 'open') {
+    const n = Dot.shares(o);
+    if (!o.paid) return { k: 'bill', label: 'Aguardando pagamento', sub: money(o.total) };
+    return { k: 'bill', label: 'Pagando', sub: n ? `${Dot.sharesPaid(o)} de ${n} pagou` : `${money(o.paid)} de ${money(o.total)}` };
+  }
+  if (o && o.status === 'paid') return { k: 'paid', label: 'Tudo pago', sub: 'Liberar mesa', need: true };
+  return { k: 'idle', label: 'Em atendimento', sub: '' };
+}
+
+// ---------- Vista Mesas ----------
+function renderMesas() {
+  const ts = tables();
+  const dotTable = bus.status && bus.status.table ? String(bus.status.table) : null;
+  let need = 0;
+  $('grid').innerHTML = '';
+  ts.forEach((t) => {
+    const s = tableState(t);
+    if (s.need) need++;
+    const b = el('button', `mesa k-${s.k}${s.seen ? ' seen' : ''}${floor.sel === t ? ' sel' : ''}`);
+    const top = el('div', 'mt');
+    top.append(el('b', '', 'Mesa ' + t), el('i', 'sd'));
+    b.append(top, el('div', 'ms', s.label), el('div', 'mx', s.sub || '\u00a0'));
+    if (t === dotTable) b.append(el('span', 'dotbadge', 'Dot'));
+    b.onclick = () => openTable(t);
+    $('grid').appendChild(b);
+  });
+  $('mSummary').textContent = `${ts.length} mesas · ` + (need ? `${need} ${need > 1 ? 'precisam' : 'precisa'} de você` : 'tudo tranquilo');
+  renderBanner();
+  if (sheetTable) renderSheet();
+}
+setInterval(() => { renderMesas(); }, 30000);   // refresca los "há N min"
+
+// ---------- Aviso de arriba (el mas reciente sin atender) ----------
+function pendingAlerts() {
+  const list = [];
+  for (const t in floor.t) {
+    const f = floor.t[t];
+    if (f.call && !f.call.acked) list.push({ t, kind: 'call', at: f.call.at, src: f.call.src, reason: f.call.reason });
+    if (f.bill) list.push({ t, kind: 'bill', at: f.bill.at, src: f.bill.src });
+  }
+  return list.sort((a, b) => b.at - a.at);
+}
+function renderBanner() {
+  const list = pendingAlerts();
+  const a = list[0];
+  $('banner').classList.toggle('hidden', !a);
+  if (!a) return;
+  $('bnTitle').textContent = a.kind === 'call' ? `Mesa ${a.t} chamou pelo Dot` : `Mesa ${a.t} pediu a conta`;
+  $('bnSub').textContent = `${ago(a.at)[0].toUpperCase() + ago(a.at).slice(1)} · ${a.reason ? 'motivo: ' + a.reason : via(a.src)}`;
+  $('bnMore').classList.toggle('hidden', list.length < 2);
+  $('bnMore').textContent = `+${list.length - 1}`;
+  $('banner').onclick = () => { if (a.kind === 'bill') { goCharge(a.t); } else openTable(a.t); };
+}
+
+// =====================================================================
+// Navegacion entre vistas
+// =====================================================================
+let view = 'mesas';
+function go(v) {
+  view = v;
+  $('vMesas').classList.toggle('hidden', v !== 'mesas');
+  $('vPay').classList.toggle('hidden', v !== 'pay');
+  $('vCat').classList.toggle('hidden', v !== 'cat');
+  $('topnav').classList.toggle('hidden', v === 'mesas');
+  $$('[data-go]').forEach((b) => b.classList.toggle('on', b.dataset.go === v));
+  // El aviso va arriba de la vista activa
+  (v === 'mesas' ? $('vMesas') : $('topnav')).querySelector('.bslot').appendChild($('banner'));
+  renderCart();
+  window.scrollTo(0, 0);
+}
+$$('[data-go]').forEach((b) => b.onclick = () => go(b.dataset.go));
+
+// Mesa a la que se cobra (compartida por Pagamento y Catalogo)
+const st = { table: localStorage.getItem('tpvTable') || demo.table || '1', cents: '' };
+function setTable(t) { st.table = String(t); localStorage.setItem('tpvTable', st.table); renderNew(); }
+$$('[data-step]').forEach((b) => b.onclick = () => {
+  const ts = tables(), i = ts.indexOf(st.table);
+  // Recorre las mesas del salon; si la mesa no esta en la lista, cuenta de 1 en 1
+  if (i >= 0) setTable(ts[(i + +b.dataset.step + ts.length) % ts.length]);
+  else setTable(Math.max(1, Math.min(99, (+st.table || 1) + +b.dataset.step)));
 });
-document.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => {
+function goCharge(t, v = 'pay') { closeSheet(); setTable(t); go(v); }
+
+// =====================================================================
+// Cobrar: Pagamento (valor libre) y Catalogo (items)
+// =====================================================================
+function renderNew() {
+  $$('.tNum').forEach((e) => e.textContent = st.table);
+  const c = +st.cents || 0;
+  $('prompt').classList.toggle('hidden', c > 0);
+  $('amt').classList.toggle('hidden', !c);
+  $('amt').textContent = money(c);
+  $('bSend').disabled = !bus.connected || !(c > 0);
+  $('bSend').textContent = c > 0 ? `Receber ${money(c)}` : 'Receber';
+  renderCart();
+}
+$$('[data-k]').forEach((b) => b.onclick = () => {
   const k = b.dataset.k;
   if (k === 'C') { st.cents = ''; $('concept').value = ''; }
   else if (k === 'B') st.cents = st.cents.slice(0, -1);
   else if (st.cents.length < 7 && !(st.cents === '' && k === '0')) st.cents += k;
   renderNew();
 });
-// Atalhos do cardápio: somam o preço e acrescentam o item à descrição
-const counts = {}, prices = {};
-Dot.demo.menu.forEach((sec) => sec.items.forEach((it) => {
-  const b = document.createElement('button');
-  b.textContent = `${it.name} · ${money(it.price)}`;
-  prices[it.name] = it.price;
-  b.onclick = () => {
-    counts[it.name] = (counts[it.name] || 0) + 1;
-    st.cents = String((+st.cents || 0) + it.price);
-    $('concept').value = Object.entries(counts).map(([n, q]) => `${q}x ${n}`).join(', ');
-    renderNew();
-  };
-  $('items').appendChild(b);
-}));
-$('concept').addEventListener('input', () => { for (const k in counts) delete counts[k]; });
 
-$('bSend').onclick = () => {
+// Manda la cuenta al Dot. Devuelve true si salio.
+function send({ cents, concept, items = [] }) {
   const cur = bus.order;
   if (cur && cur.status === 'open' && cur.paid > 0 &&
-      !confirm(`A mesa ${cur.table} tem pagamentos parciais. Substituir a conta?`)) return;
-  // Desglose: só se o valor bate com os itens do cardápio (senão vale o texto livre)
-  const items = Object.entries(counts).map(([name, qty]) => ({ name, qty, price: prices[name] }));
-  const sum = items.reduce((a, i) => a + i.qty * i.price, 0);
-  const o = Dot.newOrder({ table: st.table, base: +st.cents, concept: $('concept').value, items: sum === +st.cents ? items : [] });
-  if (bus.setOrder(o) && bus.cmd(Dot.chargeCmd(o))) {
-    Dot.toast(`Cobrança de ${money(o.total)} enviada ao Dot`, 'ok');
-    st.cents = ''; $('concept').value = ''; for (const k in counts) delete counts[k];
-    renderNew();
-    document.querySelectorAll('.alert[data-kind="bill"]').forEach((a) => a.remove());
-  }
+      !confirm(`A mesa ${cur.table} tem pagamentos parciais. Substituir a conta?`)) return false;
+  const o = Dot.newOrder({ table: st.table, base: cents, concept, items });
+  if (!(bus.setOrder(o) && bus.cmd(Dot.chargeCmd(o)))) return false;
+  Dot.toast(`Cobrança de ${money(o.total)} enviada ao Dot · Mesa ${o.table}`, 'ok');
+  const f = mesa(o.table);
+  f.bill = null;
+  floor.sel = o.table;
+  saveFloor();
+  go('mesas');
+  renderMesas();
+  return true;
+}
+$('bSend').onclick = () => {
+  if (send({ cents: +st.cents, concept: $('concept').value })) { st.cents = ''; $('concept').value = ''; renderNew(); }
 };
 
-// ---------- Conta em curso ----------
-let seen = { id: null, n: 0 };
-function renderCurrent(o) {
-  const box = $('current');
-  if (!o || o.status === 'cancelled') { box.classList.add('hidden'); return; }
-  box.classList.remove('hidden');
-  $('cTable').textContent = o.table;
-  $('cId').textContent = o.id;
-  const tag = $('cTag');
-  tag.className = 'tag ' + o.status;
-  tag.textContent = o.status === 'paid' ? 'Paga' : (o.paid ? 'Pago parcial' : 'Aguardando pagamento');
-  const n = Dot.shares(o);
-  $('cSplit').classList.toggle('hidden', !n);
-  if (n) $('cSplit').textContent = `Dividida em ${n} · ${Dot.sharesPaid(o)} de ${n} partes pagas`;
-  $('cTotal').textContent = money(o.total);
-  $('cConcept').textContent = o.concept || '';
-  $('cBar').style.width = (o.total ? 100 * o.paid / o.total : 0) + '%';
-  $('cLink').href = Dot.payUrl(o);
-  $('bCancel').disabled = o.status !== 'open';
-  const fresh = seen.id === o.id ? o.payments.length - seen.n : 0;
-  $('cPayments').innerHTML = '';
-  o.payments.slice().reverse().forEach((p, i) => {
-    const li = document.createElement('li');
-    if (i < fresh) li.className = 'new';
-    li.innerHTML = '<div><span></span><small></small></div><b class="num"></b>';
-    li.querySelector('span').textContent = p.method + (p.share ? ' · parte' : '');
-    li.querySelector('small').textContent = `${Dot.time(p.at)}${p.by ? ' · ' + p.by : ''} · Ref. ${p.ref}`;
-    li.querySelector('b').textContent = money(p.amount);
-    $('cPayments').appendChild(li);
+// ---------- Catalogo ----------
+const cart = {};                                   // nombre -> cantidad
+const allItems = demo.menu.flatMap((sec) => sec.items.map((it) => ({ ...it, section: sec.section })));
+const byName = Object.fromEntries(allItems.map((i) => [i.name, i]));
+const tabs = [];
+if (allItems.some((i) => i.top)) tabs.push({ id: 'top', label: 'Mais vendidos', has: (i) => i.top });
+tabs.push({ id: 'all', label: 'Todos', has: () => true });
+demo.menu.forEach((sec) => tabs.push({ id: sec.section, label: sec.section, has: (i) => i.section === sec.section }));
+let tab = tabs[0].id;
+tabs.forEach((t) => {
+  const b = el('button', '', t.label);
+  b.dataset.tab = t.id;
+  b.onclick = () => { tab = t.id; renderCat(); };
+  $('tabs').appendChild(b);
+});
+$('bSearch').onclick = () => {
+  const box = $('searchBox');
+  box.classList.toggle('hidden');
+  if (!box.classList.contains('hidden')) $('q').focus(); else { $('q').value = ''; renderCat(); }
+};
+$('q').addEventListener('input', renderCat);
+
+function renderCat() {
+  const q = $('q').value.trim().toLowerCase();
+  const t = tabs.find((x) => x.id === tab);
+  $$('#tabs button').forEach((b) => b.classList.toggle('on', !q && b.dataset.tab === tab));
+  $('cat').innerHTML = '';
+  allItems.filter((i) => q ? i.name.toLowerCase().includes(q) : t.has(i)).forEach((it) => {
+    const n = cart[it.name] || 0;
+    const b = el('button', 'item' + (n ? ' in' : ''));
+    const pic = el('div', 'pic');
+    if (it.img) { const im = el('img'); im.src = it.img; im.alt = ''; pic.appendChild(im); }
+    else if (it.icon) { pic.textContent = it.icon; pic.style.background = '#f3ece4'; }
+    else pic.innerHTML = '<svg><use href="#i-image"/></svg>';
+    b.append(pic, el('div', 'nm', it.name), el('div', 'pr num', money(it.price)));
+    if (n) {
+      b.append(el('span', 'q', n));
+      const m = el('span', 'minus', '−');
+      m.setAttribute('role', 'button');
+      m.setAttribute('aria-label', 'Tirar um');
+      m.onclick = (e) => { e.stopPropagation(); if (--cart[it.name] <= 0) delete cart[it.name]; renderCat(); };
+      b.append(m);
+    }
+    b.onclick = () => { cart[it.name] = n + 1; renderCat(); };
+    $('cat').appendChild(b);
   });
-  if (fresh > 0) {
-    Dot.toast(o.status === 'paid' ? `Mesa ${o.table}: pagamento aprovado` : `Pagamento recebido: ${money(o.payments[o.payments.length - 1].amount)}`, 'ok');
-    Dot.beep([0, 0.12], 1320);
-    Dot.vibrate(120);
-  }
-  seen = { id: o.id, n: o.payments.length };
+  renderCart();
 }
-bus.on('order', renderCurrent);
-$('bCancel').onclick = () => {
-  const o = bus.order;
-  if (!o || !confirm(`Cancelar a conta da mesa ${o.table}?`)) return;
-  bus.setOrder({ ...o, status: 'cancelled', updated: Date.now() }) && bus.cmd({ type: 'reset', table: o.table });
+function cartItems() { return Object.entries(cart).map(([name, qty]) => ({ name, qty, price: byName[name].price })); }
+function renderCart() {
+  const items = cartItems();
+  const total = items.reduce((a, i) => a + i.qty * i.price, 0);
+  const n = items.reduce((a, i) => a + i.qty, 0);
+  $('cartbar').classList.toggle('hidden', view !== 'cat' || !n);
+  $('cartTxt').textContent = `Mesa ${st.table} · ` + items.map((i) => `${i.qty}x ${i.name}`).join(', ');
+  $('bSendCat').textContent = `Receber ${money(total)} · ${n} ${n > 1 ? 'itens' : 'item'}`;
+  $('bSendCat').disabled = !bus.connected || !total;
+}
+$('cartClear').onclick = () => { for (const k in cart) delete cart[k]; renderCat(); };
+$('bSendCat').onclick = () => {
+  const items = cartItems();
+  const cents = items.reduce((a, i) => a + i.qty * i.price, 0);
+  const concept = items.map((i) => `${i.qty}x ${i.name}`).join(', ');
+  if (send({ cents, concept, items })) { for (const k in cart) delete cart[k]; renderCat(); }
 };
 
-// ---------- Avisos do Dot ----------
-function alertBox(kind, title, sub, action, onAction, table) {
-  const div = document.createElement('div');
-  div.className = 'alert';
-  div.dataset.kind = kind;
-  if (table) div.dataset.table = table;
-  div.innerHTML = '<div class="title"></div><div class="sub"></div><button></button>';
-  div.querySelector('.title').textContent = title;
-  div.querySelector('.sub').textContent = sub;
-  div.querySelector('button').textContent = action;
-  div.querySelector('button').onclick = () => { onAction(); div.remove(); };
-  $('alerts').prepend(div);
-  Dot.beep([0, 0.25, 0.5], 880);
-  Dot.vibrate([250, 120, 250]);
+// =====================================================================
+// Hoja de una mesa: avisos + cuenta en curso (pagos, enlace, cancelar, liberar)
+// =====================================================================
+let sheetTable = null, sheetBg = null;
+function closeSheet() { if (sheetBg) sheetBg.remove(); sheetBg = null; sheetTable = null; }
+function openSheet(build) {
+  closeSheet();
+  sheetBg = el('div', 'sheet-bg');
+  const sh = el('div', 'sheet');
+  sheetBg.appendChild(sh);
+  sheetBg.onclick = (e) => { if (e.target === sheetBg) closeSheet(); };
+  document.body.appendChild(sheetBg);
+  build(sh);
+  return sh;
 }
-const via = (e) => e.source === 'web' ? 'pelo celular do cliente' : 'pelo botão do Dot';
-bus.on('evt', (e) => {
-  if (e.type === 'bill_request') {
-    if (e.table) { st.table = String(e.table); renderNew(); }
-    alertBox('bill', `Mesa ${e.table} pediu a conta`, `${Dot.time(Date.now())} · ${via(e)}`, 'Lançar a conta', () => {
-      $('newCard').scrollIntoView({ behavior: 'smooth' });
+function openTable(t) {
+  floor.sel = String(t); saveFloor();
+  openSheet(() => {});
+  sheetTable = String(t);
+  renderMesas();      // tambien pinta la hoja
+}
+function renderSheet() {
+  const t = sheetTable;
+  const sh = sheetBg && sheetBg.querySelector('.sheet');
+  if (!sh) return;
+  const f = floor.t[t] || {};
+  const o = orderOf(t);
+  const s = tableState(t);
+  sh.innerHTML = '';
+  sh.append(el('div', 'grab'));
+  const head = el('div', 'shead');
+  const tag = el('span', 'tag ' + (o ? o.status : ''), o ? (o.status === 'paid' ? 'Paga' : (o.paid ? 'Pago parcial' : 'Aguardando pagamento')) : s.label);
+  head.append(el('h2', '', 'Mesa ' + t), tag);
+  sh.append(head);
+  const btn = (text, cls, fn) => { const b = el('button', cls || '', text); b.onclick = fn; return b; };
+
+  // Llamada al camarero
+  if (f.call && (!f.call.acked || Date.now() - f.call.at < CALL_SEEN_MS)) {
+    sh.append(el('div', 'note', `${f.call.acked ? 'Chamou (visto)' : 'Chamou o garçom'} · ${ago(f.call.at)} · ${f.call.reason ? 'motivo: ' + f.call.reason : via(f.call.src)}`));
+    if (!f.call.acked) sh.append(btn('Estou indo', '', () => {
+      bus.cmd({ type: 'waiter_ack' });
+      f.call.acked = true; saveFloor(); renderMesas();
+    }));
+    else sh.append(btn('Marcar como atendida', 'ghost', () => { f.call = null; saveFloor(); renderMesas(); }));
+    sh.lastChild.style.marginBottom = '12px';
+  }
+  // Pidio la cuenta
+  if (f.bill) {
+    sh.append(el('div', 'note amber', `Pediu a conta · ${ago(f.bill.at)} · ${via(f.bill.src)}`));
+  }
+
+  // Cuenta en curso de esta mesa
+  if (o) {
+    const box = el('div', 'ordbox');
+    box.append(el('div', 'muted', 'Pedido ' + o.id));
+    const amt = el('div', 'amount num', money(o.total)); amt.style.fontSize = '34px';
+    box.append(amt);
+    if (o.concept) { const c = el('div', 'muted', o.concept); c.style.fontSize = '15px'; box.append(c); }
+    const n = Dot.shares(o);
+    if (n) { const d = el('div', '', `Dividida em ${n} · ${Dot.sharesPaid(o)} de ${n} partes pagas`); d.style.cssText = 'font-size:15px;font-weight:600;margin-top:4px'; box.append(d); }
+    const pr = el('div', 'progress'); const bar = el('i'); bar.style.width = (o.total ? 100 * o.paid / o.total : 0) + '%'; pr.append(bar); box.append(pr);
+    const ul = el('ul', 'payments');
+    o.payments.slice().reverse().forEach((p) => {
+      const li = el('li');
+      const d = el('div');
+      d.append(el('span', '', p.method + (p.share ? ' · parte' : '')), el('small', '', `${Dot.time(p.at)}${p.by ? ' · ' + p.by : ''} · Ref. ${p.ref}`));
+      li.append(d, el('b', 'num', money(p.amount)));
+      ul.append(li);
     });
-  } else if (e.type === 'waiter_call') {
-    alertBox('call', `Mesa ${e.table} chamou o garçom`, `${Dot.time(Date.now())} · ${via(e)}`, 'Estou indo', () => bus.cmd({ type: 'waiter_ack' }), String(e.table));
-  } else if (e.type === 'waiter_cancel') {
-    // O cliente cancelou: tira o aviso dessa mesa
-    document.querySelectorAll(`.alert[data-kind="call"][data-table="${CSS.escape(String(e.table))}"]`).forEach((d) => d.remove());
-    Dot.toast(`Mesa ${e.table} cancelou a chamada`);
+    box.append(ul);
+    const row = el('div', 'row'); row.style.marginTop = '12px';
+    const link = el('a', 'btn ghost', 'Página de pagamento ↗'); link.href = Dot.payUrl(o); link.target = '_blank'; link.rel = 'noopener';
+    row.append(link);
+    if (o.status === 'open') row.append(btn('Cancelar', 'ghost', () => {
+      if (!confirm(`Cancelar a conta da mesa ${o.table}?`)) return;
+      bus.setOrder({ ...o, status: 'cancelled', updated: Date.now() }) && bus.cmd({ type: 'reset', table: o.table });
+    }));
+    else row.append(btn('Liberar mesa', '', () => {
+      bus.cmd({ type: 'reset', table: o.table });
+      floor.released = o.id; const m = mesa(t); m.bill = null; m.call = null; saveFloor();
+      Dot.toast(`Mesa ${t} liberada`, 'ok'); closeSheet(); renderMesas();
+    }));
+    box.append(row);
+    sh.append(box);
+  }
+
+  // Cobrar (si no hay cuenta abierta en esta mesa)
+  if (!o || o.status !== 'open') {
+    const row = el('div', 'row');
+    const busy = f.call && !f.call.acked;   // primero ir a la mesa: el boton rojo es "Estou indo"
+    row.append(btn(f.bill ? 'Lançar a conta' : 'Cobrar valor', busy && !f.bill ? 'ghost' : '', () => goCharge(t, 'pay')),
+               btn('Pelo catálogo', f.bill ? '' : 'ghost', () => goCharge(t, 'cat')));
+    sh.append(row);
+  }
+  if (f.bill && o && o.status === 'open') sh.append(btn('Avisar que a conta já está no Dot', 'ghost', () => { f.bill = null; saveFloor(); renderMesas(); }));
+  const close = btn('Fechar', 'ghost', closeSheet); close.style.marginTop = '10px';
+  sh.append(close);
+}
+
+// =====================================================================
+// Cuenta en curso: pagos que llegan
+// =====================================================================
+let seen = { id: null, n: 0 };
+bus.on('order', (o) => {
+  if (o && o.status !== 'cancelled') {
+    const fresh = seen.id === o.id ? o.payments.length - seen.n : 0;
+    if (fresh > 0) {
+      Dot.toast(o.status === 'paid' ? `Mesa ${o.table}: pagamento aprovado` : `Mesa ${o.table}: pagamento recebido ${money(o.payments[o.payments.length - 1].amount)}`, 'ok');
+      Dot.beep([0, 0.12], 1320);
+      Dot.vibrate(120);
+    }
+    seen = { id: o.id, n: o.payments.length };
+  }
+  renderMesas();
+});
+
+// =====================================================================
+// Eventos del Dot
+// =====================================================================
+function notify() { Dot.beep([0, 0.25, 0.5], 880); Dot.vibrate([250, 120, 250]); }
+bus.on('evt', (e) => {
+  const t = e.table != null ? String(e.table) : null;
+  if (e.type === 'bill_request' && t) {
+    mesa(t).bill = { at: Date.now(), src: e.source };
+    floor.sel = t; saveFloor(); setTable(t);
+    notify(); renderMesas();
+  } else if (e.type === 'waiter_call' && t) {
+    mesa(t).call = { at: Date.now(), acked: false, src: e.source, reason: e.reason || '' };
+    floor.sel = t; saveFloor();
+    notify(); renderMesas();
+  } else if (e.type === 'waiter_cancel' && t) {
+    // El cliente cancelo: se quita el aviso de esa mesa
+    mesa(t).call = null; saveFloor(); renderMesas();
+    Dot.toast(`Mesa ${t} cancelou a chamada`);
   } else if (e.type === 'feedback') {
-    const st = '★'.repeat(e.stars) + '☆'.repeat(5 - e.stars);
-    const who = e.table ? `Mesa ${e.table}` : `Pedido ${e.order}`;
-    Dot.toast(`${who} avaliou ${st}`, 'ok');
-    const li = document.createElement('li');
-    li.className = 'new';
-    li.innerHTML = '<div><span></span><small></small></div><b style="color:#f5a623;white-space:nowrap"></b>';
-    li.querySelector('span').textContent = e.table ? `Mesa ${e.table} · Pedido ${e.order}` : `Pedido ${e.order}`;
-    li.querySelector('small').textContent = `${Dot.time(e.at || Date.now())}${e.comment ? ' · “' + e.comment + '”' : ''}`;
-    li.querySelector('b').textContent = st;
+    const stars = '★'.repeat(e.stars) + '☆'.repeat(5 - e.stars);
+    Dot.toast(`${e.table ? 'Mesa ' + e.table : 'Pedido ' + e.order} avaliou ${stars}`, 'ok');
+    const li = el('li', 'new');
+    const d = el('div');
+    d.append(el('span', '', e.table ? `Mesa ${e.table} · Pedido ${e.order}` : `Pedido ${e.order}`),
+             el('small', '', `${Dot.time(e.at || Date.now())}${e.comment ? ' · “' + e.comment + '”' : ''}`));
+    const b = el('b', '', stars); b.style.cssText = 'color:#f5a623;white-space:nowrap';
+    li.append(d, b);
     $('reviewList').prepend(li);
     $('reviews').classList.remove('hidden');
   } else if (e.type === 'menu_shown') {
-    Dot.toast(`Mesa ${e.table} abriu o cardápio no Dot`);
+    Dot.toast(`Mesa ${t} abriu o cardápio no Dot`);
   } else if (e.type === 'error') {
     Dot.toast('Dot: ' + e.error, 'bad');
   }
 });
 
-$('bMenu').onclick = () => bus.cmd(Dot.menuCmd('show_menu'));
-$('bIdle').onclick = () => bus.cmd({ type: 'reset', table: st.table });
+// =====================================================================
+// Menu lateral, acciones del Dot y ayuda
+// =====================================================================
+function dotActions(sh) {
+  const b = (text, fn) => { const x = el('button', 'ghost', text); x.onclick = fn; return x; };
+  sh.append(
+    b('Mostrar cardápio no Dot', () => { bus.cmd(Dot.menuCmd('show_menu')) && Dot.toast('Cardápio no Dot', 'ok'); closeSheet(); }),
+    b('Dot em repouso', () => { bus.cmd({ type: 'reset', table: st.table }) && Dot.toast('Dot em repouso'); closeSheet(); }));
+}
+$('bDotActs').onclick = () => openSheet((sh) => {
+  sh.classList.add('stack');
+  sh.append(el('div', 'grab'));
+  const h = el('div', 'shead'); h.append(el('h2', '', 'Dot'), el('span', $('pDot').className, $('pDot').textContent)); sh.append(h);
+  dotActions(sh);
+});
+$('bHelp').onclick = () => openSheet((sh) => {
+  sh.append(el('div', 'grab'));
+  const h = el('div', 'shead'); h.append(el('h2', '', 'Como funciona')); sh.append(h);
+  [['k-call', 'Chamou', 'O cliente apertou o botão do Dot ou chamou pelo celular. Toque na mesa e em “Estou indo”: o Dot avisa o cliente.'],
+   ['k-bill', 'Conta', 'Pediu a conta, ou a conta já está no Dot esperando pagamento (Pix, cartão ou dividida).'],
+   ['k-paid', 'Pago', 'Tudo pago. Toque em “Liberar mesa” para deixar o Dot em repouso.'],
+   ['k-idle', 'Atendendo', 'Mesa sem avisos.']].forEach(([k, t, d]) => {
+    const r = el('div', 'kv lg'); r.style.cssText = 'justify-content:flex-start;gap:10px;align-items:flex-start';
+    const dot = el('i', 'sd ' + k); dot.style.marginTop = '4px';
+    const tx = el('div'); tx.append(el('b', '', t), el('div', 'muted', d));
+    r.append(dot, tx); sh.append(r);
+  });
+  const c = el('button', 'ghost', 'Fechar'); c.style.marginTop = '14px'; c.onclick = closeSheet; sh.append(c);
+});
 
-// ---------- Conexão ----------
+function openDrawer() {
+  const bg = el('div', 'drawer-bg');
+  const d = el('div', 'drawer');
+  bg.append(d);
+  bg.onclick = (e) => { if (e.target === bg) bg.remove(); };
+  const top = el('div', 'brand');
+  const img = el('img'); img.src = 'img/getnet-red.png'; img.alt = 'Getnet';
+  top.append(img, el('span', $('pDot').className, $('pDot').textContent));
+  d.append(top);
+  const nav = (label, v) => { const b = el('button', view === v ? 'on' : '', label); b.onclick = () => { bg.remove(); go(v); }; return b; };
+  d.append(nav('Mesas', 'mesas'), nav('Pagamento', 'pay'), nav('Catálogo', 'cat'));
+  d.append(el('div', 'lbl', 'Dot'));
+  const act = (label, fn) => { const b = el('button', '', label); b.onclick = () => { bg.remove(); fn(); }; return b; };
+  d.append(
+    act('Mostrar cardápio no Dot', () => bus.cmd(Dot.menuCmd('show_menu')) && Dot.toast('Cardápio no Dot', 'ok')),
+    act('Dot em repouso', () => bus.cmd({ type: 'reset', table: st.table }) && Dot.toast('Dot em repouso')),
+    act('Limpar avisos das mesas', () => { if (confirm('Apagar todos os avisos das mesas?')) { floor = { t: {} }; saveFloor(); renderMesas(); } }));
+  const a = el('a', '', 'Painel de controle ↗'); a.href = 'control.html' + location.search; a.target = '_blank'; a.rel = 'noopener';
+  d.append(a);
+  document.body.append(bg);
+}
+$$('[data-drawer]').forEach((b) => b.onclick = openDrawer);
+
+// =====================================================================
+// Conexion
+// =====================================================================
+$('venue').textContent = [demo.venue, demo.waiter].filter(Boolean).join(' · ');
 function renderDot() {
   const p = $('pDot');
   if (!bus.connected) { p.className = 'pill bad'; p.textContent = 'Sem servidor'; }
   else if (bus.online === false) { p.className = 'pill bad'; p.textContent = 'Dot desconectado'; }
-  else if (bus.online) {
-    p.className = 'pill ok'; p.textContent = 'Dot on-line';
-  } else { p.className = 'pill'; p.textContent = 'Dot…'; }
+  else if (bus.online) { p.className = 'pill ok'; p.textContent = 'Dot on-line'; }
+  else { p.className = 'pill'; p.textContent = 'Dot…'; }
   renderNew();
 }
-bus.on('conn', renderDot).on('online', renderDot);
+bus.on('conn', renderDot).on('online', renderDot).on('status', renderMesas);
 bus.on('error', (m) => Dot.toast(m, 'bad'));
 renderDot();
+renderCat();
+go('mesas');
+renderMesas();
 if (!Dot.reachable()) Dot.toast('Aberto em localhost: os QR do Dot não vão abrir no celular. Use o IP do PC.', 'bad');
 </script>
 </body></html>
