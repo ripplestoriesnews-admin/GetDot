@@ -1,4 +1,5 @@
 #include "state/StateMachine.h"
+#include "diag/Log.h"
 
 #include "config.h"
 
@@ -25,7 +26,7 @@ void StateMachine::begin(const String& table) {
 
 void StateMachine::go(State s) {
   if (s != m_.state) {
-    Serial.printf("[estado] %s -> %s\n", stateName(m_.state), stateName(s));
+    diag::log("estado %s -> %s", stateName(m_.state), stateName(s));
     stateChanged_ = true;
   }
   m_.state = s;

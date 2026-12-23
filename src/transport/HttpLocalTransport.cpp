@@ -1,5 +1,6 @@
 #include "transport/HttpLocalTransport.h"
 
+#include "diag/Log.h"
 #include "display/Display.h"
 #include "transport/TestPage.h"
 
@@ -9,6 +10,11 @@ void HttpLocalTransport::begin(MessageHandler handler) {
   server_.on("/", HTTP_GET, [this]() { server_.send_P(200, "text/html", TEST_PAGE); });
   server_.on("/cmd", HTTP_POST, [this]() { handleCmd(); });
   server_.on("/evt", HTTP_GET, [this]() { handleEvt(); });
+  // Registro de eventos (diagnostico a distancia)
+  server_.on("/log", HTTP_GET, [this]() {
+    cors();
+    server_.send(200, "text/plain; charset=utf-8", diag::dump());
+  });
   // Copia de la pantalla e-ink como imagen PBM (P4): para documentar y depurar
   server_.on("/screen.pbm", HTTP_GET, [this]() {
     uint16_t w, h;
@@ -39,7 +45,10 @@ void HttpLocalTransport::begin(MessageHandler handler) {
   Serial.println("[http] servidor en el puerto 80");
 }
 
-void HttpLocalTransport::loop() { server_.handleClient(); }
+void HttpLocalTransport::loop() {
+  diag::phase(diag::P_HTTP);
+  server_.handleClient();
+}
 
 void HttpLocalTransport::cors() {
   server_.sendHeader("Access-Control-Allow-Origin", "*");

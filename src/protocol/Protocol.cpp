@@ -135,6 +135,9 @@ String status(const Status& s) {
   doc["battery"] = s.battery;
   doc["uptime"] = s.uptimeS;
   doc["heap"] = s.heap;
+  doc["heapMin"] = s.heapMin;
+  doc["maxBlock"] = s.maxBlock;
+  doc["reset"] = s.reset;
   doc["transport"] = s.transport;
   doc["waiterKey"] = cfg::KEY_MAIN;
   doc["nfc"] = s.nfc;

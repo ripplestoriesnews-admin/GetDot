@@ -1,4 +1,5 @@
 #include "transport/MqttTransport.h"
+#include "diag/Log.h"
 
 #include <time.h>
 
@@ -58,11 +59,11 @@ bool MqttTransport::connect() {
   if (!ok) {
     char err[80] = "";
     net_.getLastSSLError(err, sizeof(err));
-    Serial.printf("[mqtt] fallo (estado %d) %s\n", mqtt_.state(), err);
+    diag::log("mqtt fallo %d %s, RAM %u", mqtt_.state(), err, ESP.getFreeHeap());
     return false;
   }
-  Serial.printf("[mqtt] conectado en %lu ms; RAM libre %u -> %u B (bloque max %u B)\n",
-                millis() - t0, heapBefore, ESP.getFreeHeap(), ESP.getMaxFreeBlockSize());
+  diag::log("mqtt ok %lums, RAM %u->%u blq %u", millis() - t0, heapBefore, ESP.getFreeHeap(),
+            ESP.getMaxFreeBlockSize());
   mqtt_.subscribe(tCmd_.c_str(), 1);
   mqtt_.publish(tOnline_.c_str(), "1", true);
   if (lastStatus_.length()) mqtt_.publish(tStatus_.c_str(), lastStatus_.c_str(), true);
@@ -82,13 +83,15 @@ void MqttTransport::loop() {
     return;
   }
   if (connected_) {
-    Serial.printf("[mqtt] conexion perdida (estado %d)\n", mqtt_.state());
+    diag::log("mqtt perdido %d, RAM %u", mqtt_.state(), ESP.getFreeHeap());
     connected_ = false;
     backoff_ = 0;
   }
   if (millis() - lastAttempt_ < backoff_) return;
   lastAttempt_ = millis();
+  diag::phase(diag::P_MQTT_CONNECT);
   connected_ = connect();
+  diag::phase(diag::P_MQTT);
   backoff_ = connected_ ? 0 : constrain(backoff_ * 2, BACKOFF_MIN_MS, BACKOFF_MAX_MS);
 }
 

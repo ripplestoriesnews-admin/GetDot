@@ -8,6 +8,7 @@
 // Conexiones: ver config.h y README.md
 
 #include <Arduino.h>
+#include "diag/Log.h"
 
 #include "config.h"
 #include "display/Display.h"
@@ -51,6 +52,14 @@ StateMachine sm;
 input::Buttons buttons;
 uint32_t lastStatusAt = 0;
 
+// Diagnostico de reinicios: motivo del ultimo arranque y minimo de memoria libre
+String resetInfo;
+uint32_t heapMin = UINT32_MAX;
+void trackHeap() {
+  uint32_t h = ESP.getFreeHeap();
+  if (h < heapMin) heapMin = h;
+}
+
 void publishStatus() {
   const Model& m = sm.model();
   proto::Status s;
@@ -64,6 +73,9 @@ void publishStatus() {
   s.battery = power::batteryPercent();
   s.uptimeS = millis() / 1000;
   s.heap = ESP.getFreeHeap();
+  s.heapMin = heapMin;
+  s.maxBlock = ESP.getMaxFreeBlockSize();
+  s.reset = resetInfo;
   s.nfc = nfc::state();
   s.nfcUrl = nfc::url();
   s.i2c = nfc::bus();
@@ -242,6 +254,21 @@ void setup() {
   Serial.begin(115200, SERIAL_8N1, SERIAL_TX_ONLY);
   delay(200);
   Serial.printf("\n\nDOT %s arrancando\n", cfg::DOT_ID);
+  // Motivo del reinicio anterior; con excepcion, tambien su codigo y direccion
+  resetInfo = ESP.getResetReason();
+  const rst_info* ri = ESP.getResetInfoPtr();
+  if (ri && (ri->reason == REASON_EXCEPTION_RST || ri->reason == REASON_SOFT_WDT_RST || ri->reason == REASON_WDT_RST)) {
+    char b[48];
+    snprintf(b, sizeof(b), " exc=%u epc=0x%08x", ri->exccause, ri->epc1);
+    resetInfo += b;
+  }
+  diag::log("arranque: %s", resetInfo.c_str());
+  bool chipWdt = ri && (ri->reason == REASON_EXCEPTION_RST || ri->reason == REASON_SOFT_WDT_RST || ri->reason == REASON_WDT_RST);
+  String hang = diag::hangReport(chipWdt);
+  if (hang.length()) {
+    diag::log("antes: %s", hang.c_str());
+    resetInfo += " | " + hang;
+  }
 
   buttons.begin(onButton);
   leds::begin();
@@ -280,44 +307,56 @@ void setup() {
                 ESP.restart();
               }});
 #endif
+  diag::startWatchdog();
 }
 
 void loop() {
 #ifdef OTA_PASS
+  diag::phase(diag::P_OTA);
   ota::loop();  // durante una subida bloquea aqui hasta terminar
 #endif
+  diag::phase(diag::P_WIFI);
   wifi.loop();
+  diag::phase(diag::P_MQTT);
   transport.loop();
+  trackHeap();
   bool link = wifi.connected() && transport.connected();
   if (link != linkUp) {
     linkUp = link;
-    Serial.printf("[enlace] %s\n", link ? "conectado" : "desconectado");
+    diag::log("enlace %s, RAM %u", link ? "conectado" : "desconectado", ESP.getFreeHeap());
     refreshNetInfo();
     sm.setConnected(link);  // con periodo de gracia: cortes breves no se ven
     publishStatus();
   }
+  diag::phase(diag::P_BUTTONS);
   buttons.poll();
   sm.tick();
 
   // Antes de dibujar: asi los LEDs y el NFC ya estan listos cuando aparece la pantalla
+  diag::phase(diag::P_LEDS);
   leds::setMode(ledModeFor(sm.model().state));
   leds::loop();
   String nfcBefore = nfc::url();
   bool nfcWas = nfc::present();
+  diag::phase(diag::P_NFC);
   nfc::poll();
   syncNfc();
 
+  diag::phase(diag::P_SCREEN);
   if (sm.takeDirty()) {
     refreshNetInfo();
     renderScreen(false);
   } else {
     updateWifiIndicator();
   }
+  diag::phase(diag::P_STATUS);
   if (sm.takeStateChanged() || nfc::url() != nfcBefore || nfc::present() != nfcWas ||
       millis() - lastStatusAt >= cfg::STATUS_EVERY_MS) {
     publishStatus();
   }
 
   // Reposo: WiFi en light sleep y pausa corta para que la CPU duerma
+  diag::phase(diag::P_IDLE);
   power::idleLoop(sm.model().state == State::Idle);
+  diag::loopDone();
 }

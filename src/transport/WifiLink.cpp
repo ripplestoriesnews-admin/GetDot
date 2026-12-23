@@ -1,4 +1,5 @@
 #include "transport/WifiLink.h"
+#include "diag/Log.h"
 
 #include <ESP8266WiFi.h>
 #include <ESP8266WiFiMulti.h>
@@ -47,14 +48,14 @@ bool WifiLink::loop() {
   if (now) {
     onConnected();
   } else {
-    Serial.println("[wifi] conexion perdida, buscando redes conocidas");
+    diag::log("wifi perdido");
   }
   return true;
 }
 
 void WifiLink::onConnected() {
   ssid_ = WiFi.SSID();
-  Serial.printf("[wifi] conectado a %s, IP %s, %d dBm\n", ssid_.c_str(), ip().c_str(), rssi());
+  diag::log("wifi ok %s %d dBm", ssid_.c_str(), rssi());
   if (!mdnsStarted_ && MDNS.begin(hostname_.c_str())) {
     MDNS.addService("http", "tcp", 80);
     mdnsStarted_ = true;

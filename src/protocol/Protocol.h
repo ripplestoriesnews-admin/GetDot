@@ -77,6 +77,9 @@ struct Status {
   int battery;
   uint32_t uptimeS;
   uint32_t heap;
+  uint32_t heapMin;   // minimo de memoria libre desde el arranque
+  uint32_t maxBlock;  // mayor bloque libre (fragmentacion)
+  String reset;       // motivo del ultimo reinicio (y excepcion, si la hubo)
 };
 
 String waiterCall(const String& table, const String& order, const char* source = nullptr);

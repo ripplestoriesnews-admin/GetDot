@@ -1,5 +1,7 @@
 #include "screens/Screens.h"
 
+#include "diag/Log.h"
+
 #include "assets/Logo.h"
 #include "config.h"
 #include "display/Display.h"
@@ -278,8 +280,7 @@ void render(const Model& m, bool netOnly) {
   gfx::flush(usePartial);
   drawnOnce = true;
   partialsInRow = usePartial ? partialsInRow + 1 : 0;
-  Serial.printf("[pantalla] %s dibujada en %lu ms (%s)\n", stateName(m.state),
-                millis() - t0, usePartial ? "parcial" : "completo");
+  diag::log("pantalla %s %s", stateName(m.state), usePartial ? "parcial" : "COMPLETA");
 }
 
 }  // namespace screens
